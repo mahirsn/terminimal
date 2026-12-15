@@ -1,0 +1,70 @@
+name: Android
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'terminal/**'
+      - 'gradle/**'
+      - 'gradle*'
+      - '*.gradle'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+    inputs:
+      reviewSlot:
+        description: Install alongside an active preview
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: bash tools/fetch-proot.sh
+      - name: Decode the development signing key
+        env:
+          KEY: ${{ secrets.DEV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/dev.jks"
+            echo "TERMINIMAL_DEV_KEYSTORE=$RUNNER_TEMP/dev.jks" >> "$GITHUB_ENV"
+          fi
+      - run: ./gradlew --no-daemon :terminal:testDebugUnitTest :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullPreview :app:assembleFullRelease
+        env:
+          ORG_GRADLE_PROJECT_reviewSlot: ${{ inputs.reviewSlot && 'true' || 'false' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: terminimal-debug
+          path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: terminimal-release
+          path: app/build/outputs/apk/full/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: terminimal-preview
+          path: app/build/outputs/apk/full/preview/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: control-proofs
+          path: app/build/reports/control-proofs/*.png
+          if-no-files-found: warn
+          retention-days: 5

@@ -1,0 +1,182 @@
+package com.mahirsn.terminimal.terminal
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
+import kotlin.math.ceil
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import com.termux.terminal.TerminalSession
+import com.termux.view.TerminalView
+import com.termux.view.TerminalViewClient
+
+class TerminalRenderer(context: Context) : FrameLayout(context) {
+    private val keyboard = context.getSystemService(InputMethodManager::class.java)
+    private val clipboard = context.getSystemService(ClipboardManager::class.java)
+    private val terminal = TerminalView(context, null)
+    private var session: ShellSession? = null
+    private val timeout = ViewConfiguration.getDoubleTapTimeout().toLong()
+    private var control = ModifierKey(timeout)
+    private var alt = ModifierKey(timeout)
+    var onModifiersChanged: (KeyState, KeyState) -> Unit = { _, _ -> }
+
+    private val client = object : TerminalCallbacks(), TerminalViewClient {
+        override fun onSingleTapUp(event: MotionEvent) = showKeyboard()
+        override fun readControlKey() = consume(control)
+        override fun readAltKey() = consume(alt)
+        override fun readShiftKey() = false
+        override fun readFnKey() = false
+        override fun onKeyDown(code: Int, event: KeyEvent, session: TerminalSession) = false
+        override fun onKeyUp(code: Int, event: KeyEvent) = false
+        override fun onCodePoint(code: Int, ctrl: Boolean, session: TerminalSession) = false
+        override fun onLongPress(event: MotionEvent) = false
+        override fun onScale(scale: Float) = 1f
+        override fun copyModeChanged(active: Boolean) = Unit
+        override fun onEmulatorSet() { session?.emulatorReady() }
+        override fun isTerminalViewSelected() = true
+        override fun shouldBackButtonBeMappedToEscape() = false
+        override fun shouldEnforceCharBasedInput() = false
+        override fun shouldUseCtrlSpaceWorkaround() = false
+    }
+
+    init {
+        terminal.setTerminalViewClient(client)
+        terminal.isFocusableInTouchMode = true
+        terminal.setDefaultFocusHighlightEnabled(false)
+        addView(terminal, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private var line = 0
+    private var lead = 0
+    private var lastFace: Typeface? = null
+    private var lastSize = 0
+    private var lastPalette: TerminalPalette? = null
+    private var lastCursor: Cursor? = null
+
+    fun bind(next: ShellSession, palette: TerminalPalette, cursor: Cursor, face: Typeface, sizeSp: Int) {
+        val size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat(), resources.displayMetrics).toInt()
+        val metricsChanged = lastFace != face || lastSize != size
+        if (!metricsChanged && session === next && lastPalette == palette && lastCursor == cursor) return
+        lastPalette = palette
+        lastCursor = cursor
+        if (metricsChanged) {
+            lastFace = face
+            lastSize = size
+            terminal.mRenderer = com.termux.view.TerminalRenderer(size, face)
+            line = terminal.mRenderer.fontLineSpacing
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = size.toFloat() }
+            lead = line + ceil(paint.ascent()).toInt()
+            requestLayout()
+        }
+        next.configure(palette, cursor)
+        terminal.setBackgroundColor(palette.background)
+        if (session === next) {
+            if (metricsChanged) terminal.updateSize()
+            terminal.invalidate()
+            return
+        }
+        release()
+        session = next
+        next.renderer = this
+        control = ModifierKey(timeout)
+        alt = ModifierKey(timeout)
+        onModifiersChanged(control.state, alt.state)
+        terminal.attachSession(next.process)
+        scrollTo(0, 0)
+        followCaret()
+        post { if (session === next && hasWindowFocus()) focusTerminal() }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) {
+            post {
+                if (session != null && this.hasWindowFocus() && !terminal.hasFocus()) focusTerminal()
+            }
+        }
+    }
+
+    private fun focusTerminal() {
+        terminal.requestFocus()
+        keyboard?.restartInput(terminal)
+    }
+
+    fun release() {
+        if (session?.renderer === this) session?.renderer = null
+        session = null
+        terminal.stopTextSelectionMode()
+    }
+
+    fun showKeyboard() {
+        terminal.requestFocus()
+        keyboard?.showSoftInput(terminal, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    fun hideKeyboard() {
+        keyboard?.hideSoftInputFromWindow(terminal.windowToken, 0)
+    }
+
+    fun sendKey(code: Int) {
+        if (terminal.mEmulator == null) return
+        when (code) {
+            KeyEvent.KEYCODE_CTRL_LEFT -> control.tap(SystemClock.uptimeMillis())
+            KeyEvent.KEYCODE_ALT_LEFT -> alt.tap(SystemClock.uptimeMillis())
+            else -> {
+                terminal.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code))
+                terminal.onKeyUp(code, KeyEvent(KeyEvent.ACTION_UP, code))
+                return
+            }
+        }
+        onModifiersChanged(control.state, alt.state)
+    }
+
+    private fun consume(key: ModifierKey): Boolean {
+        val active = key.consume()
+        if (active) onModifiersChanged(control.state, alt.state)
+        return active
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val minimum = lead + 4 * line
+        if (measuredHeight in 1 until minimum) {
+            terminal.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(minimum, MeasureSpec.EXACTLY))
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        followCaret()
+    }
+
+    private fun followCaret() {
+        val row = terminal.mEmulator?.cursorRow ?: return
+        val offset = caretOffset(height, line, lead, row, scrollY)
+        if (scrollY != offset) scrollTo(0, offset)
+    }
+
+    internal fun refresh() {
+        terminal.onScreenUpdated()
+        followCaret()
+    }
+
+    internal fun copySelection(text: String) {
+        if (terminal.isSelectingText && terminal.selectedText == text) {
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Terminal", text))
+        }
+    }
+
+    internal fun paste() {
+        val clip = clipboard?.primaryClip ?: return
+        val text = clip.getItemAt(0).text ?: return
+        terminal.mEmulator?.paste(text.toString())
+    }
+}

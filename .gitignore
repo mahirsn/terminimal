@@ -1,0 +1,14 @@
+/.audit/
+/shared
+/.local/
+/.gradle/
+/.kotlin/
+/local.properties
+**/build/
+*.jks
+*.keystore
+*.pftrace
+*.mp4
+*.h264
+__pycache__/
+/app/src/main/jniLibs/

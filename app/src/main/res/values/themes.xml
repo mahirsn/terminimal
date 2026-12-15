@@ -1,0 +1,9 @@
+<resources>
+    <color name="launcher_background">#12151D</color>
+    <style name="Theme.Terminimal" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101218</item>
+        <item name="android:colorAccent">#8EE5C7</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>
