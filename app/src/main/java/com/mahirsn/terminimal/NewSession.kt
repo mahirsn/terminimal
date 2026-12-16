@@ -29,12 +29,12 @@ internal fun NewSessionSheet(service: ShellService, dismiss: () -> Unit) {
     var removing by remember { mutableStateOf<Distro?>(null) }
     when (page) {
         NewPage.Main -> Sheet("New session", dismiss) {
-            OptionRow("Android shell", "sh", icon = Glyph.Prompt) { service.open(); dismiss() }
+            OptionRow("Android shell", "sh", icon = Glyph.Android) { service.open(); dismiss() }
             InstallCard(service) { distro -> service.open(distro); dismiss() }
             if (service.distros.isNotEmpty()) {
                 SectionTitle("Linux")
                 service.distros.forEach { distro ->
-                    OptionRow(distro.name, distro.image, icon = Glyph.Stack) { service.open(distro); dismiss() }
+                    OptionRow(distro.name, distro.image, icon = distroGlyph(distro.image)) { service.open(distro); dismiss() }
                 }
             }
             Divider()
@@ -85,7 +85,7 @@ private fun Catalog(service: ShellService, dismiss: () -> Unit, back: () -> Unit
             style = Type.body.copy(color = c.secondary))
         SectionTitle("Popular")
         presets.forEach { preset ->
-            OptionRow(preset.name, preset.note, icon = Glyph.Stack) { if (!busy) start(preset.name, preset.image) }
+            OptionRow(preset.name, preset.note, icon = distroGlyph(preset.image)) { if (!busy) start(preset.name, preset.image) }
         }
         SectionTitle("Any container image")
         Row(verticalAlignment = Alignment.CenterVertically) {

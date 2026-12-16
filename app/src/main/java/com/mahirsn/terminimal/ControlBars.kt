@@ -190,7 +190,7 @@ internal fun SessionBar(
                         }
                         SessionTab(
                             tab.label, current, layout, closeVisible, Modifier.bringIntoViewRequester(reveal),
-                            glyph = if (tab.distro == null) Glyph.Prompt else Glyph.Stack,
+                            glyph = tab.distro?.let { distroGlyph(it.image) } ?: Glyph.Android,
                             select = { service.select(tab) },
                             style = { style(tab) },
                             close = { close(tab) }
@@ -201,7 +201,7 @@ internal fun SessionBar(
         }
         SessionAction(Glyph.Add, "New session", newSession)
         SessionAction(
-            if (imeVisible) Glyph.Hide else Glyph.Keyboard,
+            if (imeVisible) Glyph.KeyboardHide else Glyph.Keyboard,
             if (imeVisible) "Hide keyboard" else "Show keyboard"
         ) {
             toggleKeyboard()

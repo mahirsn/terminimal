@@ -47,7 +47,7 @@ import com.mahirsn.terminimal.linux.presets
 internal enum class Section(val title: String, val glyph: Glyph, val rail: Boolean, val bottom: Boolean) {
     Hosts("Hosts", Glyph.Server, rail = true, bottom = true),
     Connections("Connections", Glyph.Prompt, rail = false, bottom = true),
-    Linux("Linux", Glyph.Stack, rail = true, bottom = false),
+    Linux("Linux", Glyph.Linux, rail = true, bottom = false),
     Settings("Settings", Glyph.Gear, rail = true, bottom = true),
 }
 
@@ -156,8 +156,8 @@ private fun TopBar(
             }
             if (menu) {
                 Menu(Alignment.TopStart, DpOffset(0.dp, 44.dp), { menu = false },
-                    listOf(MenuItem("New local terminal", Glyph.Prompt) { start(null) }) +
-                        service.distros.map { MenuItem("New ${it.name} terminal", Glyph.Stack) { start(it) } } +
+                    listOf(MenuItem("New local terminal", Glyph.Android) { start(null) }) +
+                        service.distros.map { MenuItem("New ${it.name} terminal", distroGlyph(it.image)) { start(it) } } +
                         MenuItem("Install a Linux distribution", Glyph.Download, action = browseLinux))
             }
         }
@@ -177,7 +177,7 @@ private fun SessionChip(tab: ShellService.Tab, current: Boolean, open: () -> Uni
         val tint = if (tab.failed) Chrome.danger else if (current) Chrome.text else Chrome.muted
         Control(open, Modifier.height(30.dp), label = "Open ${tab.label}", inset = 0.dp, minSize = 30.dp) {
             Row(Modifier.padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                ControlIcon(if (tab.distro == null) Glyph.Prompt else Glyph.Stack, tint, Modifier.size(14.dp))
+                ControlIcon(tab.distro?.let { distroGlyph(it.image) } ?: Glyph.Android, tint, Modifier.size(14.dp))
                 Spacer(Modifier.width(8.dp))
                 BasicText(tab.label, Modifier.widthIn(max = 160.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Chrome.row.copy(fontSize = 15.sp, color = tint))
@@ -314,19 +314,17 @@ private fun Field(
 }
 
 @Composable
-private fun Tile(color: Color, glyph: Glyph? = null, letter: String? = null, size: Dp = 40.dp, ink: Color = Color.White) {
+private fun Tile(color: Color, glyph: Glyph, size: Dp = 40.dp, ink: Color = Color.White) {
     Box(Modifier.size(size).background(color, ChromeShape.tile), contentAlignment = Alignment.Center) {
-        if (glyph != null) ControlIcon(glyph, ink, Modifier.size(size * .5f))
-        else BasicText(letter.orEmpty(), style = Type.action.copy(color = ink, fontSize = (size.value * .45f).sp,
-            fontWeight = FontWeight.Bold))
+        ControlIcon(glyph, ink, Modifier.size(size * .5f))
     }
 }
 
 @Composable
 private fun TargetTile(target: Target, size: Dp = 40.dp) {
     val distro = target.distro
-    if (distro == null) Tile(Chrome.raised, Glyph.Prompt, size = size, ink = Chrome.text)
-    else Tile(brand(distro.image, Chrome.accent), letter = distro.name.take(1).uppercase(), size = size)
+    if (distro == null) Tile(Chrome.raised, Glyph.Android, size = size, ink = Chrome.text)
+    else Tile(brand(distro.image, Chrome.accent), distroGlyph(distro.image), size = size)
 }
 
 @Composable
@@ -474,7 +472,7 @@ private fun HostsPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(end = if (wide) 28.dp else 20.dp, bottom = 20.dp)) {
             Fab(listOf(
-                MenuItem("New local terminal", Glyph.Prompt) { start(null) },
+                MenuItem("New local terminal", Glyph.Android) { start(null) },
                 MenuItem("Install a Linux distribution", Glyph.Download, action = browseLinux),
             ))
         }
@@ -522,7 +520,7 @@ private fun ConnectionsPage(
                 service.distros.forEach { distro ->
                     HostCard({ TargetTile(Target(distro), 34.dp) }, distro.name, distro.image, Modifier.fillMaxWidth()) { start(distro) }
                 }
-                HostCard({ Tile(Chrome.raised, Glyph.Stack, size = 34.dp, ink = Chrome.text) }, "Linux distributions",
+                HostCard({ Tile(Chrome.raised, Glyph.Linux, size = 34.dp, ink = Chrome.text) }, "Linux distributions",
                     "Install Ubuntu, Debian, Alpine and more", Modifier.fillMaxWidth(), onClick = browseLinux)
             }
         }
@@ -564,7 +562,7 @@ private fun LinuxPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
             GroupTitle("Available")
             Grid(presets) { preset: Preset, modifier ->
                 val installed = service.distros.any { it.image == ImageRef.parse(preset.image).toString() }
-                HostCard({ Tile(brand(preset.image, Chrome.accent), letter = preset.name.take(1).uppercase()) }, preset.name, preset.note,
+                HostCard({ Tile(brand(preset.image, Chrome.accent), distroGlyph(preset.image)) }, preset.name, preset.note,
                     modifier, label = "Install ${preset.name}",
                     trailing = {
                         BasicText(if (installed) "Installed" else "Install", Modifier.padding(start = 8.dp, end = 10.dp),
@@ -589,7 +587,7 @@ private fun LinuxPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
 @Composable
 private fun InstallCard(state: ShellService.Install, open: (Distro) -> Unit, dismiss: () -> Unit, cancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(ChromeShape.card).background(Chrome.card)) {
-        HostCard({ Tile(brand(state.name.lowercase(), Chrome.accent), letter = state.name.take(1).uppercase()) }, state.name, when {
+        HostCard({ Tile(brand(state.name.lowercase(), Chrome.accent), distroGlyph(state.name)) }, state.name, when {
             state.error != null -> state.error
             state.total > 0 -> "${state.stage} · ${mb(state.done)} of ${mb(state.total)}"
             else -> state.stage
