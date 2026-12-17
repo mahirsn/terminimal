@@ -1,5 +1,9 @@
 package com.mahirsn.terminimal
 
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.scale
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.colorResource
@@ -288,7 +292,8 @@ private fun Fab(items: List<MenuItem>) {
 @Composable
 private fun Field(
     value: String, onValue: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
-    leading: Glyph? = Glyph.Search, mono: Boolean = false, action: String? = null, onAction: () -> Unit = {}
+    leading: Glyph? = Glyph.Search, mono: Boolean = false, action: String? = null, onAction: () -> Unit = {},
+    focus: FocusRequester? = null
 ) {
     val style = Chrome.row.copy(fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif)
     Row(
@@ -300,7 +305,7 @@ private fun Field(
             Spacer(Modifier.width(16.dp))
         }
         BasicTextField(
-            value, onValue, Modifier.weight(1f).padding(vertical = 12.dp), singleLine = true,
+            value, onValue, Modifier.weight(1f).padding(vertical = 12.dp).then(if (focus != null) Modifier.focusRequester(focus) else Modifier), singleLine = true,
             textStyle = style, cursorBrush = SolidColor(Chrome.accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Uri, imeAction = if (action != null) ImeAction.Go else ImeAction.Search),
@@ -389,6 +394,22 @@ private fun GroupTitle(title: String) {
 }
 
 @Composable
+private fun SearchBar(query: String, change: (String) -> Unit, hint: String, close: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    BackHandler(onBack = close)
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Field(query, change, hint, Modifier.weight(1f), focus = focus)
+        Control(close, label = "Close search", inset = 0.dp) {
+            BasicText("Cancel", Modifier.padding(horizontal = 12.dp), style = Chrome.row.copy(color = Chrome.accent))
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+@Composable
 private fun TitleBar(title: String, back: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp)) {
         if (back != null) {
@@ -436,9 +457,13 @@ private fun HostsPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (!wide) {
-                TitleBar("Hosts") {
-                    Control({ searching = !searching; if (!searching) query = "" }, label = "Search", inset = 0.dp) {
-                        ControlIcon(if (searching) Glyph.Close else Glyph.Search, Chrome.text, Modifier.size(22.dp))
+                if (searching) {
+                    SearchBar(query, { query = it }, "Search hosts") { searching = false; query = "" }
+                } else {
+                    TitleBar("Hosts") {
+                        Control({ searching = true }, label = "Search", inset = 0.dp) {
+                            ControlIcon(Glyph.Search, Chrome.text, Modifier.size(22.dp))
+                        }
                     }
                 }
             }
@@ -447,8 +472,6 @@ private fun HostsPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Field(query, { query = it }, "Search hosts", Modifier.widthIn(max = 300.dp).fillMaxWidth())
                     }
-                } else if (searching) {
-                    Field(query, { query = it }, "Search hosts", Modifier.fillMaxWidth())
                 }
                 GroupTitle("Hosts")
                 Grid(targets) { target, modifier ->
@@ -631,7 +654,9 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {
-                SettingRow("Terminimal", "Free and open source. No ads, no subscriptions, no account.", null)
+                val links = LocalUriHandler.current
+                val repo = "https://github.com/mahirsn/terminimal"
+                SettingRow("Terminimal", "Free and open source. No ads, no subscriptions, no account.") { links.openUri(repo) }
                 LocalUpdater.current?.let { updater ->
                     val scope = rememberCoroutineScope()
                     SettingRow("Updates", updateDetail(updater)) {
@@ -639,7 +664,9 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                         else scope.launch { updater.start() }
                     }
                 }
-                SettingRow("Linux distributions", "Run under PRoot inside the app, without root access", null)
+                SettingRow("Release notes", "Changes in every version") { links.openUri("$repo/releases") }
+                SettingRow("Report a problem", "Open an issue on GitHub") { links.openUri("$repo/issues/new") }
+                SettingRow("Licenses", "Termux packages, PRoot and other components") { links.openUri("$repo/blob/main/THIRD_PARTY.md") }
             }
         }
     }
