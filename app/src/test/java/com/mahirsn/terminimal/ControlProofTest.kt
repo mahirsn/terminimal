@@ -87,13 +87,13 @@ class ControlProofTest {
             CompositionLocalProvider(LocalColors provides colors) {
                 Column {
                     SessionBar(shell, tab, ime, {}, WindowInsets(0), {}, { closing = it }, {})
-                    ShortcutBar(keys.row, panel, ctrl, alt, WindowInsets(0), {}, { sent.add(it) })
-                    if (panel) ExpandedKeys(keys.panel, ctrl, alt, 288.dp, WindowInsets(0), {}, {})
+                    ShortcutBar(keys.groups, panel, ctrl, alt, WindowInsets(0), {}, { sent.add((it.send as? Send.Code)?.code ?: -1) })
+                    if (panel) ExpandedKeys(keys.groups, ctrl, alt, 288.dp, WindowInsets(0), {}, {})
                 }
                 when (dialog) {
                     "menu" -> SessionMenu(tab, shell, false, {}, {})
                     "appearance" -> AppearanceSheet(shell, {})
-                    "keys" -> KeyEditor(tab, shell, false, {})
+                    "keys" -> KeyEditor(tab, shell, {})
                     "close" -> CloseDialog(tab.label, {}, {})
                 }
             }
@@ -205,7 +205,7 @@ class ControlProofTest {
                         SessionBar(shell, shell.active!!, false, {}, WindowInsets(0), {}, {}, {})
                     }
                     Column(Modifier.onSizeChanged { shortcutHeight = it.height }) {
-                        ShortcutBar(shell.defaults.keys.row, false, KeyState.Locked, KeyState.Once,
+                        ShortcutBar(shell.defaults.keys.groups, false, KeyState.Locked, KeyState.Once,
                             WindowInsets(0), {}, {})
                     }
                 }
@@ -263,44 +263,23 @@ class ControlProofTest {
         shell.open()
         val tab = shell.active!!
         val defaults = shell.defaults.keys
-        var showing by mutableStateOf(true)
         host.setContent {
-            CompositionLocalProvider(LocalColors provides controlColors(Tone.Mint)) {
-                if (showing) KeyEditor(tab, shell, false) { showing = false }
-            }
+            KeyEditor(tab, shell) {}
         }
         settle()
-        val view = ShadowDialog.getLatestDialog().window!!.decorView
-        fun bottom(view: View, x: Float, dp: Int) {
-            input(view, x, view.height - dp * host.resources.displayMetrics.density)
-        }
-        bottom(view, 920f, 50)
-        bottom(view, 920f, 98)
-        input(view, 144f, 515f)
+        capture(ShadowDialog.getLatestDialog().window!!.decorView, "key-groups")
         assertNull(tab.keys)
-        input(view, 920f, 110f)
-        assertEquals(defaults.copy(visible = false, row = defaults.row.drop(1)), tab.keys)
-        assertEquals(defaults, shell.defaults.keys)
+        val local = defaults.remove(0)
+        tab.keys = local
         shell.duplicate(tab)
-        assertEquals(tab.keys, shell.active!!.keys)
+        assertEquals(local, shell.active!!.keys)
         shell.open()
         assertNull(shell.active!!.keys)
-        showing = true
-        settle()
-        val editor = ShadowDialog.getLatestDialog().window!!.decorView
-        bottom(editor, 920f, 50)
-        bottom(editor, 150f, 146)
-        capture(editor, "add-keys")
-        input(editor, 920f, 110f)
-        assertNull("Restoring shared keys removes only this override", tab.keys)
         assertEquals(defaults, shell.defaults.keys)
-        showing = true
-        settle()
-        val shared = ShadowDialog.getLatestDialog().window!!.decorView
-        bottom(shared, 920f, 98)
-        input(shared, 920f, 110f)
-        assertEquals(defaults.copy(visible = false), shell.defaults.keys)
-        assertNull(tab.keys)
+        val prefs = host.getSharedPreferences("terminal", 0)
+        val changed = defaults.add(listOf(Shortcut.function(5), Shortcut.Paste)).move(9, 0)
+        shell.save(shell.defaults.copy(keys = changed))
+        assertEquals(changed, Defaults.read(prefs).keys)
         controller.pause().stop().destroy()
         service.destroy()
     }

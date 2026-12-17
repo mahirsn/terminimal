@@ -2,53 +2,129 @@ package com.mahirsn.terminimal
 
 import android.view.KeyEvent.*
 
-internal enum class Shortcut(val label: String, val code: Int, val glyph: Glyph? = null) {
-    Esc("Esc", KEYCODE_ESCAPE), Tab("Tab", KEYCODE_TAB),
-    Ctrl("Ctrl", KEYCODE_CTRL_LEFT), Alt("Alt", KEYCODE_ALT_LEFT),
-    Left("Left", KEYCODE_DPAD_LEFT, Glyph.Left), Up("Up", KEYCODE_DPAD_UP, Glyph.Up),
-    Down("Down", KEYCODE_DPAD_DOWN, Glyph.Down), Right("Right", KEYCODE_DPAD_RIGHT, Glyph.Right),
-    Home("Home", KEYCODE_MOVE_HOME), End("End", KEYCODE_MOVE_END),
-    PgUp("PgUp", KEYCODE_PAGE_UP), PgDn("PgDn", KEYCODE_PAGE_DOWN),
-    Insert("Ins", KEYCODE_INSERT), Delete("Del", KEYCODE_FORWARD_DEL),
-    F1("F1", KEYCODE_F1), F2("F2", KEYCODE_F2), F3("F3", KEYCODE_F3), F4("F4", KEYCODE_F4),
-    F5("F5", KEYCODE_F5), F6("F6", KEYCODE_F6), F7("F7", KEYCODE_F7), F8("F8", KEYCODE_F8),
-    F9("F9", KEYCODE_F9), F10("F10", KEYCODE_F10), F11("F11", KEYCODE_F11), F12("F12", KEYCODE_F12),
-    Slash("/", KEYCODE_SLASH), Backslash("\\", KEYCODE_BACKSLASH), Minus("-", KEYCODE_MINUS),
-    Equals("=", KEYCODE_EQUALS), LeftBracket("[", KEYCODE_LEFT_BRACKET), RightBracket("]", KEYCODE_RIGHT_BRACKET),
-    Grave("`", KEYCODE_GRAVE), Quote("'", KEYCODE_APOSTROPHE), Semicolon(";", KEYCODE_SEMICOLON),
-    Backspace("Bksp", KEYCODE_DEL), Space("Space", KEYCODE_SPACE), Enter("Enter", KEYCODE_ENTER)
+internal sealed interface Send {
+    data class Code(val code: Int) : Send
+    data class Text(val text: String) : Send
+    data object Paste : Send
+}
+
+internal enum class Category(val title: String) {
+    Common("Common"), Modifiers("Modifiers"), Navigation("Navigation"), Tmux("Tmux"),
+    Function("Function keys"), Control("Control characters"), Symbols("Symbols")
+}
+
+internal data class Shortcut(
+    val id: String, val label: String, val send: Send, val category: Category, val glyph: Glyph? = null
+) {
+    val modifier get() = this == Ctrl || this == Alt
+
+    companion object {
+        private fun code(id: String, label: String, code: Int, category: Category, glyph: Glyph? = null) =
+            Shortcut(id, label, Send.Code(code), category, glyph)
+
+        val Esc = code("Esc", "Esc", KEYCODE_ESCAPE, Category.Common)
+        val Tab = code("Tab", "Tab", KEYCODE_TAB, Category.Common)
+        val Enter = code("Enter", "Enter", KEYCODE_ENTER, Category.Common, Glyph.Enter)
+        val Backspace = code("Backspace", "Backspace", KEYCODE_DEL, Category.Common, Glyph.Backspace)
+        val Insert = code("Insert", "Ins", KEYCODE_INSERT, Category.Common)
+        val Delete = code("Delete", "Del", KEYCODE_FORWARD_DEL, Category.Common)
+        val Paste = Shortcut("Paste", "Paste", Send.Paste, Category.Common, Glyph.Paste)
+        val ShiftTab = Shortcut("ShiftTab", "⇧Tab", Send.Text("\u001b[Z"), Category.Common)
+        val Space = code("Space", "Space", KEYCODE_SPACE, Category.Common)
+
+        val Ctrl = code("Ctrl", "Ctrl", KEYCODE_CTRL_LEFT, Category.Modifiers)
+        val Alt = code("Alt", "Alt", KEYCODE_ALT_LEFT, Category.Modifiers)
+
+        val Left = code("Left", "Left", KEYCODE_DPAD_LEFT, Category.Navigation, Glyph.Left)
+        val Right = code("Right", "Right", KEYCODE_DPAD_RIGHT, Category.Navigation, Glyph.Right)
+        val Up = code("Up", "Up", KEYCODE_DPAD_UP, Category.Navigation, Glyph.Up)
+        val Down = code("Down", "Down", KEYCODE_DPAD_DOWN, Category.Navigation, Glyph.Down)
+        val Home = code("Home", "Home", KEYCODE_MOVE_HOME, Category.Navigation)
+        val End = code("End", "End", KEYCODE_MOVE_END, Category.Navigation)
+        val PgUp = code("PgUp", "PgUp", KEYCODE_PAGE_UP, Category.Navigation)
+        val PgDn = code("PgDn", "PgDn", KEYCODE_PAGE_DOWN, Category.Navigation)
+
+        private val tmux = listOf(
+            Shortcut("TmuxPrefix", "^B", Send.Text("\u0002"), Category.Tmux)
+        ) + listOf(
+            "c" to "New", "d" to "Detach", "s" to "Sessions", "w" to "Windows", "n" to "Next", "p" to "Prev",
+            "%" to "Split", "\"" to "Stack", "o" to "Pane", "x" to "Kill", "z" to "Zoom", "[" to "Scroll"
+        ).map { (key, name) -> Shortcut("Tmux$name", "^B $key", Send.Text("\u0002$key"), Category.Tmux) }
+
+        private val functionKeys = listOf(
+            KEYCODE_F1, KEYCODE_F2, KEYCODE_F3, KEYCODE_F4, KEYCODE_F5, KEYCODE_F6,
+            KEYCODE_F7, KEYCODE_F8, KEYCODE_F9, KEYCODE_F10, KEYCODE_F11, KEYCODE_F12
+        ).mapIndexed { index, key -> code("F${index + 1}", "F${index + 1}", key, Category.Function) }
+
+        private val controlKeys = (('A'..'Z') + listOf('\\', ']', '^', '_')).map { letter ->
+            Shortcut("Ctrl$letter", "^$letter", Send.Text((letter.code - 64).toChar().toString()), Category.Control)
+        }
+
+        private val symbolNames = mapOf(
+            '/' to "Slash", '\\' to "Backslash", '-' to "Minus", '=' to "Equals", '[' to "LeftBracket",
+            ']' to "RightBracket", '`' to "Grave", '\'' to "Quote", ';' to "Semicolon"
+        )
+        private val symbols = "|/:-_&~+=;\$*^@%#!`<>(){}[]'\".\\?,".map { symbol ->
+            Shortcut(symbolNames[symbol] ?: "Symbol${symbol.code}", symbol.toString(), Send.Text(symbol.toString()), Category.Symbols)
+        }
+
+        val catalog: List<Shortcut> = listOf(
+            Esc, Tab, Enter, Backspace, Insert, Delete, Paste, ShiftTab, Space,
+            Ctrl, Alt,
+            Left, Right, Up, Down, Home, End, PgUp, PgDn
+        ) + tmux + functionKeys + controlKeys + symbols
+
+        private val byId = catalog.associateBy { it.id }
+        private val legacy = mapOf("Backspace" to Backspace, "Insert" to Insert, "Delete" to Delete)
+
+        fun find(id: String) = byId[id] ?: legacy[id]
+        fun function(number: Int) = functionKeys[number - 1]
+        fun symbol(char: Char) = symbols.first { it.label == char.toString() }
+    }
 }
 
 internal data class ShortcutProfile(
-    val row: List<Shortcut> = listOf(
-        Shortcut.Esc, Shortcut.Ctrl, Shortcut.Alt, Shortcut.Left, Shortcut.Up, Shortcut.Down,
-        Shortcut.Right, Shortcut.Tab, Shortcut.Home, Shortcut.End, Shortcut.PgUp, Shortcut.PgDn
-    ),
-    val panel: List<Shortcut> = Shortcut.entries.toList(),
+    val groups: List<List<Shortcut>> = DEFAULT,
     val visible: Boolean = true
 ) {
-    fun keys(expanded: Boolean) = if (expanded) panel else row
+    val keys get() = groups.flatten()
 
-    fun replace(expanded: Boolean, keys: List<Shortcut>): ShortcutProfile {
-        if (keys.isEmpty()) return this
-        return if (expanded) copy(panel = keys.distinct()) else copy(row = keys.distinct())
+    fun encode() = groups.joinToString(";") { group -> group.joinToString(",") { it.id } }
+
+    fun add(group: List<Shortcut>) = copy(groups = groups + listOf(group.take(GROUP_SIZE)))
+    fun replace(index: Int, group: List<Shortcut>) =
+        copy(groups = groups.mapIndexed { i, old -> if (i == index) group.take(GROUP_SIZE) else old })
+    fun remove(index: Int) = copy(groups = groups.filterIndexed { i, _ -> i != index })
+    fun move(from: Int, to: Int): ShortcutProfile {
+        if (from !in groups.indices || to !in groups.indices || from == to) return this
+        val list = groups.toMutableList()
+        list.add(to, list.removeAt(from))
+        return copy(groups = list)
     }
 
     companion object {
-        fun parse(saved: String?, fallback: List<Shortcut>) = saved?.split(',')
-            ?.mapNotNull { name -> Shortcut.entries.find { it.name == name } }
-            ?.distinct()?.ifEmpty { fallback } ?: fallback
-    }
-}
+        const val GROUP_SIZE = 4
 
-internal fun panelRows(keys: List<Shortcut>, columns: Int): List<List<Shortcut>> {
-    if (keys != Shortcut.entries) return keys.chunked(columns)
-    val groups = listOf(0, Shortcut.Home.ordinal, Shortcut.F1.ordinal, Shortcut.Slash.ordinal, keys.size)
-    return groups.zipWithNext().flatMap { (start, end) ->
-        val group = keys.subList(start, end)
-        val width = (minOf(columns, group.size) downTo 3).firstOrNull {
-            group.size % it == 0
-        } ?: columns
-        group.chunked(width)
+        val DEFAULT = listOf(
+            listOf(Shortcut.Esc, Shortcut.Ctrl, Shortcut.Alt, Shortcut.Tab),
+            listOf(Shortcut.Left, Shortcut.Up, Shortcut.Down, Shortcut.Right),
+            listOf(Shortcut.Home, Shortcut.End, Shortcut.PgUp, Shortcut.PgDn),
+            listOf(Shortcut.Paste, Shortcut.ShiftTab, Shortcut.Insert, Shortcut.Delete),
+            listOf('|', '/', '-', '~').map(Shortcut::symbol),
+            listOf('$', '*', '&', '=').map(Shortcut::symbol),
+            (1..4).map(Shortcut::function),
+            (5..8).map(Shortcut::function),
+            (9..12).map(Shortcut::function)
+        )
+
+        fun decode(saved: String?): List<List<Shortcut>>? = saved
+            ?.split(';')
+            ?.map { group -> group.split(',').mapNotNull(Shortcut::find).distinct().take(GROUP_SIZE) }
+            ?.filter { it.isNotEmpty() }
+            ?.ifEmpty { null }
+
+        fun legacy(row: String?): List<List<Shortcut>>? = row
+            ?.split(',')?.mapNotNull(Shortcut::find)?.distinct()
+            ?.chunked(GROUP_SIZE)?.ifEmpty { null }
     }
 }

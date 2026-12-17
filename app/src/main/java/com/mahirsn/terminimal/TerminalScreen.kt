@@ -79,15 +79,15 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                         surface = Color(appearance.tone.palette.background)
                     )
                     if (keys.visible) {
-                        ShortcutBar(keys.row, panel, ctrl, alt, WindowInsets(0), toggle = {
+                        ShortcutBar(keys.groups, panel, ctrl, alt, WindowInsets(0), toggle = {
                             if (imeVisible) renderer.hideKeyboard()
                             expanded = !panel
-                        }, send = renderer::sendKey, surface = Color(appearance.tone.palette.background))
+                        }, press = { renderer.press(it) }, surface = Color(appearance.tone.palette.background))
                     }
                 }
                 if (panel) {
-                    ExpandedKeys(keys.panel, ctrl, alt, panelHeight, sides,
-                        edit = { editPanel = true; menu = active }, send = renderer::sendKey)
+                    ExpandedKeys(keys.groups, ctrl, alt, panelHeight, sides,
+                        edit = { editPanel = true; menu = active }, press = { renderer.press(it) })
                 }
             }
         }
@@ -105,6 +105,12 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
             })
         }
     }
+}
+
+internal fun TerminalRenderer.press(key: Shortcut) = when (val send = key.send) {
+    is Send.Code -> sendKey(send.code)
+    is Send.Text -> sendText(send.text)
+    Send.Paste -> pasteClipboard()
 }
 
 @Composable

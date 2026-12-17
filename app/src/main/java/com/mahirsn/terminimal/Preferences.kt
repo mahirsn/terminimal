@@ -15,14 +15,14 @@ internal data class Defaults(
             .putString("cursor", appearance.cursor.name)
             .remove("controls")
             .putBoolean("visible", keys.visible)
-            .putString("row", keys.row.joinToString(",") { it.name })
-            .putString("panel", keys.panel.joinToString(",") { it.name })
+            .putString("groups", keys.encode())
+            .remove("row")
+            .remove("panel")
             .apply()
     }
 
     companion object {
         fun read(prefs: SharedPreferences): Defaults {
-            val keys = ShortcutProfile()
             return Defaults(
                 Appearance(
                     Tone.entries.find { it.name == prefs.getString("tone", null) } ?: Tone.Night,
@@ -31,8 +31,9 @@ internal data class Defaults(
                     Cursor.entries.find { it.name == prefs.getString("cursor", null) } ?: Cursor.Bar
                 ),
                 ShortcutProfile(
-                    ShortcutProfile.parse(prefs.getString("row", null), keys.row),
-                    ShortcutProfile.parse(prefs.getString("panel", null), keys.panel),
+                    ShortcutProfile.decode(prefs.getString("groups", null))
+                        ?: ShortcutProfile.legacy(prefs.getString("row", null))
+                        ?: ShortcutProfile.DEFAULT,
                     prefs.getBoolean("visible", true)
                 )
             )

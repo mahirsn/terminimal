@@ -158,7 +158,7 @@ internal fun SessionMenu(
         }
         Page.Rename -> Rename(tab, service, dismiss)
         Page.Appearance -> AppearanceSheet(service, dismiss)
-        Page.Keys -> KeyEditor(tab, service, editPanel, dismiss)
+        Page.Keys -> KeyEditor(tab, service, dismiss)
     }
 }
 

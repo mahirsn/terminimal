@@ -265,8 +265,8 @@ private fun SessionTab(
 
 @Composable
 internal fun ShortcutBar(
-    keys: List<Shortcut>, expanded: Boolean, ctrl: KeyState, alt: KeyState,
-    sides: WindowInsets, toggle: () -> Unit, send: (Int) -> Unit,
+    groups: List<List<Shortcut>>, expanded: Boolean, ctrl: KeyState, alt: KeyState,
+    sides: WindowInsets, toggle: () -> Unit, press: (Shortcut) -> Unit,
     surface: Color = LocalColors.current.session
 ) {
     val colors = LocalColors.current
@@ -279,55 +279,55 @@ internal fun ShortcutBar(
         Control(toggle, label = if (expanded) "Collapse keys" else "Expand keys") {
             ControlIcon(if (expanded) Glyph.Hide else Glyph.Grid, colors.secondary, Modifier.size(Metrics.inlineIcon))
         }
-        for (item in keys) key(item) {
-            ShortcutKey(item, ctrl, alt, send)
+        groups.forEachIndexed { index, group ->
+            if (index > 0) Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 18.dp).background(colors.border))
+            for (item in group) key(index, item.id) {
+                ShortcutKey(item, ctrl, alt, press)
+            }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExpandedKeys(
-    keys: List<Shortcut>, ctrl: KeyState, alt: KeyState, height: Dp,
-    sides: WindowInsets, edit: () -> Unit, send: (Int) -> Unit
+    groups: List<List<Shortcut>>, ctrl: KeyState, alt: KeyState, height: Dp,
+    sides: WindowInsets, edit: () -> Unit, press: (Shortcut) -> Unit
 ) {
     val colors = LocalColors.current
     Column(
         Modifier.fillMaxWidth().height(height).background(colors.shortcut)
             .windowInsetsPadding(sides).verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Control(edit, Modifier.fillMaxWidth().padding(horizontal = 6.dp), fill = colors.button,
-            shape = Metrics.keyShape, inset = 5.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ControlIcon(Glyph.Grid, colors.accent, Modifier.size(16.dp))
-                BasicText("Customize keys", style = Type.key.copy(color = colors.primary))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val perRow = ((maxWidth + 8.dp) / (Metrics.target * ShortcutProfile.GROUP_SIZE + 16.dp)).toInt().coerceIn(1, 4)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                groups.chunked(perRow).forEachIndexed { row, line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEachIndexed { column, group ->
+                            Row(
+                                Modifier.weight(1f).background(colors.button.copy(alpha = .45f), Metrics.tabShape)
+                                    .padding(horizontal = 2.dp)
+                            ) {
+                                for (slot in 0 until ShortcutProfile.GROUP_SIZE) {
+                                    val item = group.getOrNull(slot)
+                                    if (item == null) Spacer(Modifier.weight(1f))
+                                    else key(row, column, item.id) {
+                                        ShortcutKey(item, ctrl, alt, press, Modifier.weight(1f), panel = true)
+                                    }
+                                }
+                            }
+                        }
+                        repeat(perRow - line.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-            val density = LocalDensity.current
-            val measurer = rememberTextMeasurer()
-            val cell = remember(keys, measurer, density) {
-                keys.maxOf { item ->
-                    val extra = if (item == Shortcut.Ctrl || item == Shortcut.Alt) 28.dp else 14.dp
-                    val width = if (item.glyph != null) Metrics.icon else with(density) {
-                        measurer.measure(item.label, Type.key).size.width.toDp()
-                    }
-                    maxOf(Metrics.target, width + extra)
-                }
-            }
-            val columns = ((maxWidth - 8.dp) / cell).toInt().coerceIn(1, 12)
-            Column {
-                panelRows(keys, columns).forEach { group ->
-                    val slots = if (keys == Shortcut.entries) group.size else columns
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        for (index in 0 until slots) {
-                            if (slots >= 4 && index == slots / 2) Spacer(Modifier.width(8.dp))
-                            val item = group.getOrNull(index)
-                            if (item == null) Spacer(Modifier.weight(1f))
-                            else key(item) { ShortcutKey(item, ctrl, alt, send, Modifier.weight(1f), panel = true) }
-                        }
-                    }
-                }
+        Control(edit, Modifier.fillMaxWidth(), fill = colors.button, shape = Metrics.keyShape, inset = 5.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ControlIcon(Glyph.Rename, colors.accent, Modifier.size(16.dp))
+                BasicText("Customize keys", style = Type.key.copy(color = colors.primary))
             }
         }
     }
@@ -335,7 +335,7 @@ internal fun ExpandedKeys(
 
 @Composable
 private fun ShortcutKey(
-    item: Shortcut, ctrl: KeyState, alt: KeyState, send: (Int) -> Unit,
+    item: Shortcut, ctrl: KeyState, alt: KeyState, press: (Shortcut) -> Unit,
     modifier: Modifier = Modifier, panel: Boolean = false
 ) {
     val colors = LocalColors.current
@@ -355,7 +355,7 @@ private fun ShortcutKey(
         else -> colors.secondary
     }
     Control(
-        onClick = { send(item.code) },
+        onClick = { press(item) },
         modifier = modifier.semantics {
             if (state != null) stateDescription = when (state) {
                 KeyState.Once -> "Next key"
@@ -368,7 +368,7 @@ private fun ShortcutKey(
         modifierKey = state != null, inverted = state == KeyState.Locked
     ) {
         if (item.glyph != null) {
-            ControlIcon(item.glyph, colors.secondary, Modifier.size(Metrics.icon))
+            ControlIcon(item.glyph, ink, Modifier.size(Metrics.icon))
         } else {
             BasicText(
                 item.label,
@@ -376,7 +376,7 @@ private fun ShortcutKey(
                     .offset(x = if (state == KeyState.Locked) (-4).dp else 0.dp),
                 style = if (panel && item.label.length == 1) Type.action.copy(color = ink)
                     else Type.key.copy(color = ink),
-                maxLines = 1
+                maxLines = 1, softWrap = false
             )
             if (state == KeyState.Once) {
                 Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 11.dp)

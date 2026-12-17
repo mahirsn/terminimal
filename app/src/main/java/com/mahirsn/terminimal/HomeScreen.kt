@@ -81,6 +81,7 @@ private fun brand(image: String, fallback: Color): Color {
 internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
     var section by rememberSaveable { mutableStateOf(Section.Hosts) }
     var appearance by remember { mutableStateOf(false) }
+    var shortcuts by remember { mutableStateOf(false) }
     val start: (Distro?) -> Unit = { distro ->
         if (distro == null) service.open() else service.open(distro)
         enterTerminal()
@@ -93,7 +94,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
                 Section.Hosts -> HostsPage(service, wide, start) { section = Section.Linux }
                 Section.Connections -> ConnectionsPage(service, resume, start) { section = Section.Linux }
                 Section.Linux -> LinuxPage(service, wide, start, back = if (wide) null else ({ section = Section.Hosts }))
-                Section.Settings -> SettingsPage(service, wide) { appearance = true }
+                Section.Settings -> SettingsPage(service, wide, { appearance = true }) { shortcuts = true }
             }
         }
         if (wide) {
@@ -119,6 +120,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
         }
     }
     if (appearance) AppearanceSheet(service) { appearance = false }
+    if (shortcuts) KeyEditor(null, service) { shortcuts = false }
 }
 
 @Composable
@@ -612,13 +614,15 @@ private fun InstallCard(state: ShellService.Install, open: (Distro) -> Unit, dis
 }
 
 @Composable
-private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () -> Unit) {
+private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () -> Unit, keys: () -> Unit) {
     val current = service.defaults.appearance
     Column(Modifier.fillMaxSize()) {
         if (!wide) TitleBar("Settings")
         Scroll(if (wide) PaddingValues(start = 6.dp, top = 22.dp, bottom = 24.dp) else PaddingValues(bottom = 24.dp)) {
             SettingsSection("Terminal") {
                 SettingRow("Font & colours", "${current.tone.title} · ${current.face.title} ${current.size} · ${current.cursor.title} cursor", appearance)
+                val groups = service.defaults.keys.groups.size
+                SettingRow("Shortcut keys", "$groups groups · " + if (service.defaults.keys.visible) "shown" else "hidden", keys)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {

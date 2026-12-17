@@ -137,6 +137,24 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
         onModifiersChanged(control.state, alt.state)
     }
 
+    fun sendText(text: String) {
+        val target = terminal.mTermSession ?: return
+        if (text.length != 1) {
+            target.write(text)
+            return
+        }
+        var point = text[0].code
+        if (consume(control)) point = when (point) {
+            in 'a'.code..'z'.code -> point - 96
+            in '@'.code..'_'.code -> point - 64
+            '?'.code -> 127
+            else -> point
+        }
+        target.writeCodePoint(consume(alt), point)
+    }
+
+    fun pasteClipboard() = paste()
+
     private fun consume(key: ModifierKey): Boolean {
         val active = key.consume()
         if (active) onModifiersChanged(control.state, alt.state)
