@@ -283,4 +283,24 @@ class ControlProofTest {
         controller.pause().stop().destroy()
         service.destroy()
     }
+
+    @Test fun updateDialogShowsTheReleaseNotes() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val host = controller.get()
+        val updater = Updater(host)
+        updater.state = UpdateState.Available(
+            Release("v0.2.0", 2_000, releaseNotes("### Features\n- Custom shortcut keys\n- Automatic releases\n\n### Fixes\n- Tab icons"), "", 0)
+        )
+        updater.prompt = true
+        host.setContent {
+            CompositionLocalProvider(LocalChrome provides chromeFor(Tone.Night)) {
+                CompositionLocalProvider(LocalColors provides chromeFor(Tone.Night).controls) {
+                    UpdateDialog(updater) {}
+                }
+            }
+        }
+        settle()
+        capture(ShadowDialog.getLatestDialog().window!!.decorView, "update")
+        controller.pause().stop().destroy()
+    }
 }

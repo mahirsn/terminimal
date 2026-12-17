@@ -1,5 +1,10 @@
 package com.mahirsn.terminimal
 
+import androidx.compose.ui.draw.scale
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -140,7 +145,7 @@ private fun TopBar(
             Modifier.height(30.dp).background(Chrome.raised, ChromeShape.chip).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Mark(20.dp)
+            BrandMark(22.dp)
             Spacer(Modifier.width(8.dp))
             BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp))
         }
@@ -234,10 +239,10 @@ private fun NavItem(section: Section, active: Boolean, modifier: Modifier, onCli
 }
 
 @Composable
-private fun Mark(size: Dp) {
-    Box(Modifier.size(size).background(Chrome.accent, RoundedCornerShape(size * .26f)), contentAlignment = Alignment.Center) {
-        BasicText(">_<", style = Type.action.copy(color = Chrome.onAccent, fontSize = (size.value * .36f).sp,
-            lineHeight = (size.value * .4f).sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace))
+internal fun BrandMark(size: Dp) {
+    val shape = RoundedCornerShape(size * .26f)
+    Box(Modifier.size(size).clip(shape).background(colorResource(R.color.launcher_background), shape)) {
+        Image(painterResource(R.drawable.cat_mark), null, Modifier.fillMaxSize().scale(1.5f))
     }
 }
 
@@ -627,6 +632,13 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {
                 SettingRow("Terminimal", "Free and open source. No ads, no subscriptions, no account.", null)
+                LocalUpdater.current?.let { updater ->
+                    val scope = rememberCoroutineScope()
+                    SettingRow("Updates", updateDetail(updater)) {
+                        if (updater.state is UpdateState.Available) updater.prompt = true
+                        else scope.launch { updater.start() }
+                    }
+                }
                 SettingRow("Linux distributions", "Run under PRoot inside the app, without root access", null)
             }
         }

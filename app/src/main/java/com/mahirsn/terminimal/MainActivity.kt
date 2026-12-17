@@ -17,6 +17,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +44,10 @@ class MainActivity : ComponentActivity() {
         val intent = Intent(this, ShellService::class.java)
         startService(intent)
         bindService(intent, connection, BIND_AUTO_CREATE)
+        val updater = Updater(applicationContext)
         setContent {
+            val scope = rememberCoroutineScope()
+            LaunchedEffect(Unit) { updater.check() }
             val service = shell ?: return@setContent
             val tab = service.active
             var terminal by rememberSaveable { mutableStateOf(false) }
@@ -50,7 +55,7 @@ class MainActivity : ComponentActivity() {
             val colors = controlColors(appearance.tone)
             val chrome = remember(appearance.tone) { chromeFor(appearance.tone) }
             SystemBars(colors.light)
-            CompositionLocalProvider(LocalColors provides colors, LocalChrome provides chrome) {
+            CompositionLocalProvider(LocalColors provides colors, LocalChrome provides chrome, LocalUpdater provides updater) {
                 Crossfade(terminal && tab != null, label = "Destination", animationSpec = tween(Metrics.transitionMs)) { inTerminal ->
                     if (inTerminal && tab != null) {
                         BackHandler { terminal = false }
@@ -61,6 +66,9 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(service) { terminal = true }
                         }
                     }
+                }
+                CompositionLocalProvider(LocalColors provides chrome.controls) {
+                    UpdateDialog(updater) { scope.launch { updater.start() } }
                 }
             }
         }

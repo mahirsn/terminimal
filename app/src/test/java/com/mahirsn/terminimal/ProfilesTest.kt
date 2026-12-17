@@ -47,4 +47,27 @@ class ProfilesTest {
         assertEquals(keys.groups.size - 1, keys.remove(0).groups.size)
         assertEquals(keys.groups.size + 1, keys.add(listOf(Shortcut.Paste)).groups.size)
     }
+
+    @Test fun customKeysSurviveTheRoundTrip() {
+        val key = Shortcut.custom("ll", "ls -la\r")
+        assertEquals(key, Shortcut.find(key.id))
+        assertFalse(key.id.contains(',') || key.id.contains(';'))
+        val profile = ShortcutProfile().add(listOf(key, Shortcut.Esc))
+        assertEquals(profile.groups, ShortcutProfile.decode(profile.encode()))
+        assertEquals("\u001b[A\r\u0003\u007f\t^", Shortcut.unescape("\\e[A\\r^c^?\\t\\^"))
+        assertEquals("\u00e9", Shortcut.unescape("\\xe9"))
+        assertNull(Shortcut.unescape("\\q"))
+        assertNull(Shortcut.unescape(""))
+        assertNull(Shortcut.find("Key:!!"))
+    }
+
+    @Test fun releasesMatchTheBuildVersion() {
+        assertEquals(2_003_004L, releaseCode("v2.3.4"))
+        assertNull(releaseCode("v2.3"))
+        assertNull(releaseCode("nightly"))
+        val names = listOf("terminimal-arm64-v8a.apk", "terminimal-universal.apk", "terminimal-x86.apk")
+        assertEquals("terminimal-x86.apk", pickAsset(names, "x86"))
+        assertEquals("terminimal-universal.apk", pickAsset(names, "armeabi-v7a"))
+        assertEquals("Features\n•  Faster tabs", releaseNotes("### Features\n- Faster tabs\n\n### Downloads\n- x"))
+    }
 }
