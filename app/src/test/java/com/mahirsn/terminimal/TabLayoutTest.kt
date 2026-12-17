@@ -70,7 +70,7 @@ class TabLayoutTest {
                 val tab = tabLayout(width.dp, title.dp, 1)
                 assertTrue(tab.body >= Metrics.target)
                 assertTrue(tab.body + Metrics.target <= width.dp)
-                if (title == 300) assertFalse(tab.showPrompt)
+                if (width >= 144) assertTrue(tab.showPrompt)
             }
         }
     }
@@ -86,5 +86,14 @@ class TabLayoutTest {
     @Test fun promptFitsOnSingleSessionAndWideDisplays() {
         assertTrue(tabLayout(216.dp, 44.dp, 1).showPrompt)
         assertTrue(tabLayout(680.dp, 44.dp, 4).showPrompt)
+    }
+
+    @Test fun everyTabKeepsItsIconOnPhones() {
+        for (width in listOf(360, 384, 411)) {
+            val viewport = width.dp - Metrics.target * 3
+            for (title in listOf(10, 44, 58, 88, 300)) {
+                for (count in 1..6) assertTrue(tabLayout(viewport, title.dp, count).showPrompt)
+            }
+        }
     }
 }

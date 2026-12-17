@@ -8,15 +8,16 @@ internal data class TabLayout(val body: Dp, val showPrompt: Boolean)
 internal fun tabLayout(viewport: Dp, title: Dp, count: Int): TabLayout {
     val target = Metrics.target
     val maxBody = (viewport - target).coerceIn(target, 220.dp)
-    val plain = title + 14.dp
-    val withPrompt = plain + Metrics.inlineIcon + 6.dp
-    val showPrompt = withPrompt <= maxBody &&
-        (count == 1 || (withPrompt + target) * 2 <= viewport)
-    val preferred = if (showPrompt) withPrompt else plain
+    val icon = Metrics.inlineIcon + 6.dp
+    val preferred = title + 14.dp + icon
     val half = (viewport / 2 - target - 0.5.dp).coerceIn(target, 76.dp)
     val minimum = if (count > 1) half else target
-    val body = if (preferred + target * 2 > viewport) maxBody else preferred
-    return TabLayout(body.coerceIn(minimum, maxBody), showPrompt)
+    val body = when {
+        preferred + target * 2 > viewport -> maxBody
+        count > 1 && (preferred + target) * 2 > viewport -> half
+        else -> preferred
+    }.coerceIn(minimum, maxBody)
+    return TabLayout(body, body >= icon + 30.dp)
 }
 
 internal data class TabSpan(val start: Int, val end: Int) {
