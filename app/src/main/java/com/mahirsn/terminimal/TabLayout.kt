@@ -17,7 +17,7 @@ internal fun tabLayout(viewport: Dp, title: Dp, count: Int): TabLayout {
         count > 1 && (preferred + target) * 2 > viewport -> half
         else -> preferred
     }.coerceIn(minimum, maxBody)
-    return TabLayout(body, body >= icon + 30.dp)
+    return TabLayout(body, body >= preferred || body >= icon + 30.dp)
 }
 
 internal data class TabSpan(val start: Int, val end: Int) {
