@@ -1,5 +1,10 @@
 package com.mahirsn.terminimal
 
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +55,7 @@ internal fun KeyEditor(tab: ShellService.Tab?, service: ShellService, dismiss: (
                     BackHandler { editing = null; adding = false }
                     GroupEditor(
                         initial = index?.let { profile.groups.getOrNull(it) } ?: emptyList(),
+                        customs = profile.keys.filter { it.category == Category.Custom }.distinct(),
                         title = if (index == null) "New group" else "Edit group",
                         back = { editing = null; adding = false }
                     ) { group ->
@@ -233,10 +239,31 @@ private fun Toggle(label: String, checked: Boolean, toggle: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupEditor(initial: List<Shortcut>, title: String, back: () -> Unit, save: (List<Shortcut>) -> Unit) {
+private fun GroupEditor(
+    initial: List<Shortcut>, customs: List<Shortcut>, title: String, back: () -> Unit, save: (List<Shortcut>) -> Unit
+) {
     val slots = remember { mutableStateListOf<Shortcut?>().apply { repeat(ShortcutProfile.GROUP_SIZE) { add(initial.getOrNull(it)) } } }
     var cursor by remember { mutableIntStateOf(slots.indexOfFirst { it == null }.takeIf { it >= 0 } ?: 0) }
+    val made = remember { mutableStateListOf<Shortcut>().apply { addAll(customs) } }
+    var creating by remember { mutableStateOf(false) }
     val chosen = slots.filterNotNull()
+    val pick: (Shortcut) -> Unit = { item ->
+        if (item in slots) {
+            slots[slots.indexOf(item)] = null
+        } else {
+            slots[cursor] = item
+            val next = (1..ShortcutProfile.GROUP_SIZE).map { (cursor + it) % ShortcutProfile.GROUP_SIZE }
+                .firstOrNull { slots[it] == null }
+            if (next != null) cursor = next
+        }
+    }
+    if (creating) {
+        CustomKey({ creating = false }) { key ->
+            if (key !in made) made.add(key)
+            creating = false
+            if (key !in slots) pick(key)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Header(title, back, Glyph.Back) {
             Control({ if (chosen.isNotEmpty()) save(chosen) }, label = "Save group") {
@@ -273,24 +300,81 @@ private fun GroupEditor(initial: List<Shortcut>, title: String, back: () -> Unit
                     style = Chrome.cardCaption
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Shortcut.catalog.filter { it.category == category }.forEach { item ->
-                        val used = item in slots
-                        Control(
-                            {
-                                if (used) {
-                                    slots[slots.indexOf(item)] = null
-                                } else {
-                                    slots[cursor] = item
-                                    val next = (1..ShortcutProfile.GROUP_SIZE).map { (cursor + it) % ShortcutProfile.GROUP_SIZE }
-                                        .firstOrNull { slots[it] == null }
-                                    if (next != null) cursor = next
-                                }
-                            },
-                            label = item.label, inset = 0.dp, minSize = 40.dp
-                        ) { KeyCap(item, selected = used) }
+                    val items = if (category == Category.Custom) made else Shortcut.catalog.filter { it.category == category }
+                    items.forEach { item ->
+                        Control({ pick(item) }, label = item.label, inset = 0.dp, minSize = 40.dp) {
+                            KeyCap(item, selected = item in slots)
+                        }
+                    }
+                    if (category == Category.Custom) {
+                        Control({ creating = true }, label = "New key", inset = 0.dp, minSize = 40.dp) {
+                            Row(
+                                Modifier.height(40.dp).border(1.dp, Chrome.raised, Metrics.keyShape).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ControlIcon(Glyph.Add, Chrome.accent, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                BasicText("New key", style = Chrome.row.copy(color = Chrome.accent, fontSize = 15.sp))
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CustomKey(dismiss: () -> Unit, add: (Shortcut) -> Unit) {
+    var label by remember { mutableStateOf("") }
+    var sends by remember { mutableStateOf("") }
+    val text = Shortcut.unescape(sends)
+    val valid = label.isNotBlank() && text != null
+    val focus = remember { FocusRequester() }
+    Dialog(dismiss) {
+        Column(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().background(Chrome.card, RoundedCornerShape(24.dp))
+                .padding(start = 24.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
+        ) {
+            BasicText("New key", style = Chrome.boldTitle.copy(fontSize = 20.sp))
+            Column(Modifier.padding(top = 16.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText("Label", style = Chrome.cardCaption)
+                Field(label, { if (it.length <= 12 && it.none(Char::isISOControl)) label = it }, "e.g. ll", Modifier.focusRequester(focus))
+                BasicText("Sends", Modifier.padding(top = 8.dp), style = Chrome.cardCaption)
+                Field(sends, { if (it.length <= 256) sends = it }, "e.g. ls -la\\n")
+                BasicText(
+                    if (sends.isNotEmpty() && text == null) "Unknown escape. Use \\e \\n \\t \\xHH \\uHHHH or ^C."
+                    else "\\e Esc · \\n new line · \\t Tab · ^C Ctrl+C · \\xHH byte",
+                    style = Chrome.cardCaption.copy(
+                        fontSize = 13.sp, color = if (sends.isNotEmpty() && text == null) Chrome.danger else Chrome.muted
+                    )
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End) {
+                Control(dismiss, inset = 4.dp) {
+                    BasicText("Cancel", Modifier.padding(horizontal = 12.dp), style = Chrome.row.copy(color = Chrome.muted))
+                }
+                Control({ if (valid) add(Shortcut.custom(label.trim(), text!!)) }, inset = 4.dp) {
+                    BasicText(
+                        "Add", Modifier.padding(horizontal = 12.dp),
+                        style = Chrome.row.copy(color = if (valid) Chrome.accent else Chrome.raised)
+                    )
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+@Composable
+private fun Field(value: String, change: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    Box(
+        Modifier.fillMaxWidth().background(Chrome.field, Metrics.tabShape).padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        if (value.isEmpty()) BasicText(hint, style = Type.key.copy(color = Chrome.muted, fontSize = 16.sp))
+        BasicTextField(
+            value, change, modifier.fillMaxWidth(), singleLine = true,
+            textStyle = Type.key.copy(color = Chrome.text, fontSize = 16.sp), cursorBrush = SolidColor(Chrome.accent)
+        )
     }
 }

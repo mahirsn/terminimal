@@ -10,7 +10,7 @@ internal sealed interface Send {
 
 internal enum class Category(val title: String) {
     Common("Common"), Modifiers("Modifiers"), Navigation("Navigation"), Tmux("Tmux"),
-    Function("Function keys"), Control("Control characters"), Symbols("Symbols")
+    Function("Function keys"), Control("Control characters"), Symbols("Symbols"), Custom("Custom keys")
 }
 
 internal data class Shortcut(
@@ -77,7 +77,67 @@ internal data class Shortcut(
         private val byId = catalog.associateBy { it.id }
         private val legacy = mapOf("Backspace" to Backspace, "Insert" to Insert, "Delete" to Delete)
 
-        fun find(id: String) = byId[id] ?: legacy[id]
+        private const val CUSTOM = "Key:"
+        private val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        private val decoder = java.util.Base64.getUrlDecoder()
+
+        fun custom(label: String, text: String): Shortcut {
+            val id = CUSTOM + encoder.encodeToString("$label\u001f$text".toByteArray())
+            return Shortcut(id, label, Send.Text(text), Category.Custom)
+        }
+
+        private fun customOf(id: String): Shortcut? {
+            if (!id.startsWith(CUSTOM)) return null
+            val raw = runCatching { String(decoder.decode(id.removePrefix(CUSTOM))) }.getOrNull() ?: return null
+            val label = raw.substringBefore('\u001f', "")
+            val text = raw.substringAfter('\u001f', "")
+            return if (label.isBlank() || text.isEmpty()) null else Shortcut(id, label, Send.Text(text), Category.Custom)
+        }
+
+        fun find(id: String) = byId[id] ?: legacy[id] ?: customOf(id)
+
+        fun unescape(input: String): String? {
+            val out = StringBuilder()
+            var i = 0
+            while (i < input.length) {
+                val c = input[i]
+                when {
+                    c == '^' && i + 1 < input.length -> {
+                        val next = input[i + 1].uppercaseChar()
+                        out.append(
+                            when (next) {
+                                '?' -> '\u007f'
+                                in '@'..'_' -> (next.code - 64).toChar()
+                                else -> return null
+                            }
+                        )
+                        i += 2
+                    }
+                    c == '\\' && i + 1 < input.length -> {
+                        val next = input[i + 1]
+                        i += 2
+                        when (next) {
+                            'e', 'E' -> out.append('\u001b')
+                            'n' -> out.append('\n')
+                            'r' -> out.append('\r')
+                            't' -> out.append('\t')
+                            'b' -> out.append('\b')
+                            '0' -> out.append('\u0000')
+                            '\\', '^' -> out.append(next)
+                            'x', 'u' -> {
+                                val size = if (next == 'x') 2 else 4
+                                val hex = input.substring(i, minOf(i + size, input.length))
+                                out.append(hex.takeIf { it.length == size }?.toIntOrNull(16)?.toChar() ?: return null)
+                                i += size
+                            }
+                            else -> return null
+                        }
+                    }
+                    else -> { out.append(c); i++ }
+                }
+            }
+            return out.toString().ifEmpty { null }
+        }
         fun function(number: Int) = functionKeys[number - 1]
         fun symbol(char: Char) = symbols.first { it.label == char.toString() }
     }
