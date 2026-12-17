@@ -26,6 +26,7 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
     private var control = ModifierKey(timeout)
     private var alt = ModifierKey(timeout)
     var onModifiersChanged: (KeyState, KeyState) -> Unit = { _, _ -> }
+    var onZoom: (Int) -> Unit = {}
 
     private val client = object : TerminalCallbacks(), TerminalViewClient {
         override fun onSingleTapUp(event: MotionEvent) = showKeyboard()
@@ -37,7 +38,11 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
         override fun onKeyUp(code: Int, event: KeyEvent) = false
         override fun onCodePoint(code: Int, ctrl: Boolean, session: TerminalSession) = false
         override fun onLongPress(event: MotionEvent) = false
-        override fun onScale(scale: Float) = 1f
+        override fun onScale(scale: Float): Float {
+            if (scale in .88f..1.12f) return scale
+            onZoom(if (scale > 1f) 1 else -1)
+            return 1f
+        }
         override fun copyModeChanged(active: Boolean) = Unit
         override fun onEmulatorSet() { session?.emulatorReady() }
         override fun isTerminalViewSelected() = true

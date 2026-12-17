@@ -59,6 +59,11 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                             ctrl = control
                             alt = alternate
                         }
+                        renderer.onZoom = { step ->
+                            val current = service.defaults.appearance
+                            val size = (current.size + step).coerceIn(Appearance.MIN_SIZE, Appearance.MAX_SIZE)
+                            if (size != current.size) service.save(service.defaults.copy(appearance = current.copy(size = size)))
+                        }
                         renderer
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f).background(Color(appearance.tone.palette.background))
