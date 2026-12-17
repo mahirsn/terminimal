@@ -52,17 +52,20 @@ data class ImageRef(val registry: String, val repository: String, val tag: Strin
 class Image(val ref: ImageRef, val layers: List<Blob>, val env: List<String>, val workdir: String)
 class Blob(val digest: String, val size: Long, val mediaType: String)
 
-class Registry(private val architecture: String) {
+class Registry(private val architecture: String, private val variant: String? = null) {
     private val tokens = mutableMapOf<String, String>()
 
     fun resolve(ref: ImageRef): Image {
         var manifest = manifest(ref, ref.tag)
         if (manifest.has("manifests")) {
             val list = manifest.getJSONArray("manifests")
-            val match = (0 until list.length()).map { list.getJSONObject(it) }.firstOrNull {
-                val platform = it.optJSONObject("platform") ?: return@firstOrNull false
+            val matches = (0 until list.length()).map { list.getJSONObject(it) }.filter {
+                val platform = it.optJSONObject("platform") ?: return@filter false
                 platform.optString("os") == "linux" && platform.optString("architecture") == architecture
-            } ?: throw IOException("$ref has no linux/$architecture image")
+            }
+            val match = matches.firstOrNull { it.optJSONObject("platform")?.optString("variant") == variant }
+                ?: matches.firstOrNull()
+                ?: throw IOException("$ref has no linux/$architecture image")
             manifest = manifest(ref, match.getString("digest"))
         }
         val layers = manifest.getJSONArray("layers").let { array ->

@@ -1,8 +1,8 @@
 package com.mahirsn.terminimal.linux
 
+import com.mahirsn.terminimal.Abi
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
 import android.system.Os
 import com.mahirsn.terminimal.terminal.Launch
 import org.json.JSONArray
@@ -38,10 +38,7 @@ data class Distro(val id: String, val name: String, val image: String, val env: 
 class DistroStore(private val context: Context) {
     private val dir = File(context.filesDir, "distros")
 
-    val architecture: String = when (Build.SUPPORTED_64_BIT_ABIS.firstOrNull()) {
-        "x86_64" -> "amd64"
-        else -> "arm64"
-    }
+    val architecture: String = Abi.oci().first
 
     fun list(): List<Distro> = dir.listFiles().orEmpty()
         .mapNotNull { folder ->
@@ -70,7 +67,7 @@ class DistroStore(private val context: Context) {
             check(rootfs.mkdirs()) { "Unable to create $rootfs" }
             downloads.mkdirs()
             progress("Resolving ${ref}", 0, 0)
-            val registry = Registry(architecture)
+            val registry = Registry(architecture, Abi.oci().second)
             val image = registry.resolve(ref)
             val total = image.layers.sumOf { it.size }
             var before = 0L

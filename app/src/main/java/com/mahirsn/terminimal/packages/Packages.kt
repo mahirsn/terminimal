@@ -1,5 +1,6 @@
 package com.mahirsn.terminimal.packages
 
+import com.mahirsn.terminimal.Abi
 import android.content.Context
 import android.os.Build
 import android.system.Os
@@ -17,7 +18,7 @@ class Packages(private val context: Context) {
     val prefix = File(root, "usr")
     val home = File(root, "home")
     private val bootstrap = Bootstrap.forDevice()
-    private val linker = if (Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()) "/system/bin/linker64" else "/system/bin/linker"
+    private val linker = Abi.linker
 
     val supported get() = app.length == UPSTREAM.length && bootstrap != null && File(linker).exists()
     val installed get() = File(prefix, READY).isFile
@@ -248,8 +249,10 @@ internal class Bootstrap(val arch: String, val sha256: String, val size: Long) {
         private val pinned = mapOf(
             "arm64-v8a" to Bootstrap("aarch64", "0a8e54d74183e906585d81e00fb12366b0ded42deb1ff19d43ca3250cb5d1639", 33134919),
             "x86_64" to Bootstrap("x86_64", "bc203962f5e4ce5d2874ad4ec8cbec645b1de46fd2c6d638e6cfa4384edde51b", 33007840),
+            "armeabi-v7a" to Bootstrap("arm", "eb4a2297e43b8985d474a46e3eaf8300ad563aa8f0c6b9e4b3619510b11677a7", 29819708),
+            "x86" to Bootstrap("i686", "4a8c673edf316b2aa9bb41ae2d6d2f367737077576a63755d1fba1688e56f788", 32279616),
         )
 
-        fun forDevice(): Bootstrap? = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { pinned[it] }
+        fun forDevice(): Bootstrap? = pinned[Abi.current]
     }
 }
