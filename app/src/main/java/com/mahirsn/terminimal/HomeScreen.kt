@@ -618,8 +618,7 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
         if (!wide) TitleBar("Settings")
         Scroll(if (wide) PaddingValues(start = 6.dp, top = 22.dp, bottom = 24.dp) else PaddingValues(bottom = 24.dp)) {
             SettingsSection("Terminal") {
-                SettingRow("Font & colours", "${current.tone.title}/${current.size}/${current.face.title}", appearance)
-                SettingRow("Cursor", current.cursor.name, appearance)
+                SettingRow("Font & colours", "${current.tone.title} · ${current.face.title} ${current.size} · ${current.cursor.title} cursor", appearance)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {

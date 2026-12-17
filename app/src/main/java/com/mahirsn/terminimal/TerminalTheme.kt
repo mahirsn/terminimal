@@ -106,7 +106,7 @@ internal fun resolveColors(seed: Color, base: Color = terminalBackground): Contr
         )
     }
     val session = neutral.tint(.225f, .017f, Color(0xff192026))
-    val shortcut = neutral.tint(.248f, .018f, Color(0xff20232d))
+    val shortcut = neutral.tint(.262f, .02f, Color(0xff23262f))
     val selected = neutral.tint(.379f, .028f, Color(0xff3e4151))
     val locked = hue.tint(.865f, .068f, Color(0xffade6d9))
     val accent = hue.tint(.82f, .082f, Color(0xff8bd3c3))
