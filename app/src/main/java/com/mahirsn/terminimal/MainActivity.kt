@@ -11,6 +11,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.view.WindowCompat
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -50,6 +53,12 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) { updater.check() }
             val service = shell ?: return@setContent
             val tab = service.active
+            val notify = service.defaults.notify
+            LaunchedEffect(tab != null, notify) {
+                if (tab != null && notify && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
             var terminal by rememberSaveable { mutableStateOf(false) }
             val appearance = service.defaults.appearance
             val colors = controlColors(appearance.tone)

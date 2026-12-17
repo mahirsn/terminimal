@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Binder
+import android.os.PowerManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +45,29 @@ class ShellService : Service() {
         private set
 
     internal fun save(next: Defaults) {
+        val notify = defaults.notify != next.notify
         defaults = next
         next.store(prefs)
+        if (notify && openTabs.isNotEmpty()) showNotification()
+    }
+
+    private var wake: PowerManager.WakeLock? = null
+    val awake get() = wake?.isHeld == true
+
+    private fun toggleWake() {
+        val held = wake
+        if (held?.isHeld == true) {
+            held.release()
+            wake = null
+        } else {
+            wake = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "terminimal:sessions").apply { acquire() }
+        }
+        showNotification()
+    }
+
+    fun closeAll() {
+        openTabs.toList().forEach(::close)
     }
 
     data class Install(
@@ -87,6 +109,10 @@ class ShellService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            EXIT -> closeAll()
+            WAKE -> toggleWake()
+        }
         if (openTabs.isNotEmpty()) showNotification()
         return START_NOT_STICKY
     }
@@ -241,6 +267,8 @@ class ShellService : Service() {
     private fun updateActive(removed: Tab) {
         if (active === removed) active = openTabs.lastOrNull()
         if (openTabs.isEmpty()) {
+            wake?.takeIf { it.isHeld }?.release()
+            wake = null
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         } else {
@@ -253,14 +281,25 @@ class ShellService : Service() {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pending = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
+        if (!defaults.notify) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            return
+        }
+        fun action(name: String, title: String) = Notification.Action.Builder(
+            null, title,
+            PendingIntent.getService(this, name.hashCode(), Intent(this, ShellService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE)
+        ).build()
         val count = openTabs.size
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.prompt)
             .setContentTitle("Terminimal")
-            .setContentText(if (count == 1) "1 active session" else "$count active sessions")
+            .setContentText((if (count == 1) "1 session" else "$count sessions") + if (awake) " · wake lock held" else "")
             .setContentIntent(pending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .addAction(action(EXIT, "Exit"))
+            .addAction(action(WAKE, if (awake) "Release wake lock" else "Acquire wake lock"))
             .build()
         startForeground(1, notification)
     }
@@ -276,5 +315,7 @@ class ShellService : Service() {
 
     private companion object {
         const val CHANNEL = "sessions"
+        const val EXIT = "tm.mahirsn.EXIT"
+        const val WAKE = "tm.mahirsn.WAKE"
     }
 }

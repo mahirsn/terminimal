@@ -100,7 +100,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
         val wide = maxWidth >= 600.dp
         val page: @Composable (Section) -> Unit = { current ->
             when (current) {
-                Section.Hosts -> HostsPage(service, wide, start) { section = Section.Linux }
+                Section.Hosts -> HostsPage(service, wide, start, resume) { section = Section.Linux }
                 Section.Connections -> ConnectionsPage(service, resume, start) { section = Section.Linux }
                 Section.Linux -> LinuxPage(service, wide, start, back = if (wide) null else ({ section = Section.Hosts }))
                 Section.Settings -> SettingsPage(service, wide, { appearance = true }) { shortcuts = true }
@@ -445,7 +445,10 @@ private fun pagePadding(wide: Boolean) =
     else PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 96.dp)
 
 @Composable
-private fun HostsPage(service: ShellService, wide: Boolean, start: (Distro?) -> Unit, browseLinux: () -> Unit) {
+private fun HostsPage(
+    service: ShellService, wide: Boolean, start: (Distro?) -> Unit, resume: (ShellService.Tab) -> Unit, browseLinux: () -> Unit
+) {
+    var closing by remember { mutableStateOf<ShellService.Tab?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var actions by remember { mutableStateOf<Distro?>(null) }
@@ -472,6 +475,21 @@ private fun HostsPage(service: ShellService, wide: Boolean, start: (Distro?) -> 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Field(query, { query = it }, "Search hosts", Modifier.widthIn(max = 300.dp).fillMaxWidth())
                     }
+                }
+                val open = service.tabs.filter { q.isEmpty() || it.label.contains(q, true) }
+                if (open.isNotEmpty()) {
+                    GroupTitle("Open sessions")
+                    Grid(open) { tab, modifier ->
+                        key(tab.id) {
+                            HostCard({ TargetTile(Target(tab.distro)) }, tab.label,
+                                if (tab.failed) "Exited with an error" else if (tab === service.active) "Running · current" else "Running",
+                                modifier, label = "Open ${tab.label}",
+                                trailing = { CardAction(Glyph.Close, "Close ${tab.label}") { closing = tab } }) { resume(tab) }
+                        }
+                    }
+                }
+                closing?.takeIf { it in service.tabs }?.let { tab ->
+                    CloseDialog(tab.label, dismiss = { closing = null }) { closing = null; service.close(tab) }
                 }
                 GroupTitle("Hosts")
                 Grid(targets) { target, modifier ->
@@ -651,6 +669,11 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                 SettingRow("Font & colours", "${current.tone.title} · ${current.face.title} ${current.size} · ${current.cursor.title} cursor", appearance)
                 val groups = service.defaults.keys.groups.size
                 SettingRow("Shortcut keys", "$groups groups · " + if (service.defaults.keys.visible) "shown" else "hidden", keys)
+                val notify = service.defaults.notify
+                SettingRow(
+                    "Session notification",
+                    if (notify) "On · keeps sessions running in the background" else "Off · Android may stop sessions in the background"
+                ) { service.save(service.defaults.copy(notify = !notify)) }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {

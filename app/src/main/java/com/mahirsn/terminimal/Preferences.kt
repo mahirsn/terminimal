@@ -5,7 +5,8 @@ import com.mahirsn.terminimal.terminal.Cursor
 
 internal data class Defaults(
     val appearance: Appearance = Appearance(),
-    val keys: ShortcutProfile = ShortcutProfile()
+    val keys: ShortcutProfile = ShortcutProfile(),
+    val notify: Boolean = true
 ) {
     fun store(prefs: SharedPreferences) {
         prefs.edit()
@@ -18,6 +19,7 @@ internal data class Defaults(
             .putString("groups", keys.encode())
             .remove("row")
             .remove("panel")
+            .putBoolean("notification", notify)
             .apply()
     }
 
@@ -35,7 +37,8 @@ internal data class Defaults(
                         ?: ShortcutProfile.legacy(prefs.getString("row", null))
                         ?: ShortcutProfile.DEFAULT,
                     prefs.getBoolean("visible", true)
-                )
+                ),
+                prefs.getBoolean("notification", true)
             )
         }
     }
