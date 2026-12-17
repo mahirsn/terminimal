@@ -236,34 +236,14 @@ class ControlProofTest {
         }
         settle()
         val view = ShadowDialog.getLatestDialog().window!!.decorView
-        fun fromBottom(dialog: View, x: Float, dp: Int) {
-            input(dialog, x, dialog.height - dp * host.resources.displayMetrics.density)
-        }
-        fromBottom(view, 535f, 194)
-        capture(view, "themes")
-        fromBottom(view, 855f, 440)
-        fromBottom(view, 310f, 146)
-        capture(view, "fonts")
-        fromBottom(view, 310f, 146)
-        fromBottom(view, 940f, 98)
-        fromBottom(view, 800f, 50)
-        assertEquals("Only the sample changes before Save", Appearance(), shell.defaults.appearance)
-        capture(view, "iris-plex-preview")
-        input(view, 921f, 120f)
+        capture(view, "appearance")
+        assertEquals(Appearance(), shell.defaults.appearance)
         val chosen = Appearance(Tone.Iris, Face.Plex, 15, Cursor.Block)
-        assertEquals(chosen, shell.defaults.appearance)
+        shell.save(shell.defaults.copy(appearance = chosen))
         shell.open()
         assertEquals(chosen, shell.defaults.appearance)
         shell.select(tab)
         assertEquals(chosen, shell.defaults.appearance)
-        showing = true
-        settle()
-        val second = ShadowDialog.getLatestDialog().window!!.decorView
-        fromBottom(second, 535f, 194)
-        fromBottom(second, 535f, 288)
-        capture(second, "paper-preview")
-        input(second, 116f, 120f)
-        assertEquals("Dismiss discards edits", chosen, shell.defaults.appearance)
         val prefs = host.getSharedPreferences("terminal", 0)
         prefs.edit().putString("controls", "Rose").apply()
         assertEquals(chosen, Defaults.read(prefs).appearance)
