@@ -1,5 +1,7 @@
 package com.mahirsn.terminimal
 
+import kotlin.math.sqrt
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -53,9 +55,22 @@ internal enum class Glyph(private val data: String) {
     Ubuntu("M18.144 16.302A7.5 7.5 0 0 1 12.654 19.471M5.203 15.17A7.5 7.5 0 0 1 5.203 8.83M12.654 4.529A7.5 7.5 0 0 1 18.144 7.698M18 12A1.5 1.5 0 1 0 21 12A1.5 1.5 0 1 0 18 12ZM6.75 18.495A1.5 1.5 0 1 0 9.75 18.495A1.5 1.5 0 1 0 6.75 18.495ZM6.75 5.505A1.5 1.5 0 1 0 9.75 5.505A1.5 1.5 0 1 0 6.75 5.505Z");
 
     val path: Path by lazy { PathParser().parsePathString(data).toPath() }
+
+    val fit: Pair<Float, Offset> by lazy {
+        val bounds = path.getBounds()
+        val width = bounds.width.coerceAtLeast(1f)
+        val height = bounds.height.coerceAtLeast(1f)
+        val scale = if (this in marks) 1f else minOf(OPTICAL / sqrt(width * height), LONGEST / maxOf(width, height))
+        scale to bounds.center
+    }
+
+    private companion object {
+        const val OPTICAL = 16f
+        const val LONGEST = 19f
+        val marks by lazy { setOf(Back, Forward, Hide, Close, Add, Check, Left, Right, Up, Down, Handle, Undo) }
+    }
 }
 
-private val outline = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
 private val distroGlyphs = listOf(
     "ubuntu" to Glyph.Ubuntu, "debian" to Glyph.Debian, "alpine" to Glyph.Alpine, "fedora" to Glyph.Fedora,
@@ -76,8 +91,12 @@ internal fun ControlIcon(glyph: Glyph, tint: Color, modifier: Modifier) {
             glyph == Glyph.Forward -> Glyph.Back
             else -> glyph
         }
-        scale(size.minDimension / 24f, pivot = Offset.Zero) {
-            drawPath(shown.path, tint, style = outline)
+        val (fit, center) = shown.fit
+        val unit = size.minDimension / 24f
+        translate(size.width / 2 - center.x * unit * fit, size.height / 2 - center.y * unit * fit) {
+            scale(unit * fit, pivot = Offset.Zero) {
+                drawPath(shown.path, tint, style = Stroke(2f / fit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
         }
     }
 }
