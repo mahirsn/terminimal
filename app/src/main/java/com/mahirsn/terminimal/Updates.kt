@@ -243,3 +243,41 @@ internal fun UpdateDialog(updater: Updater, start: () -> Unit) {
         }
     }
 }
+
+@Composable
+internal fun SetupDialog(service: ShellService) {
+    if (!service.waiting) return
+    val setup = service.setup
+    val failed = setup?.error
+    Dialog(onDismissRequest = service::stopWaiting) {
+        Column(
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().background(Chrome.card, RoundedCornerShape(24.dp))
+                .padding(start = 24.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
+        ) {
+            BasicText(if (failed != null) "Package setup failed" else "Setting up packages", style = Chrome.boldTitle.copy(fontSize = 20.sp))
+            BasicText(
+                failed ?: "The shell opens with bash, pkg and apt once this finishes. ${setup?.stage ?: "Starting"}",
+                Modifier.padding(top = 10.dp, end = 8.dp),
+                style = Chrome.cardCaption.copy(fontSize = 15.sp, lineHeight = 21.sp)
+            )
+            if (failed == null) {
+                Box(Modifier.padding(top = 18.dp, end = 8.dp).fillMaxWidth().height(4.dp).background(Chrome.field, CircleShape)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(setup?.fraction ?: 0f).background(Chrome.accent, CircleShape))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End) {
+                Control(service::stopWaiting, inset = 4.dp) {
+                    BasicText("Cancel", Modifier.padding(horizontal = 12.dp), style = Chrome.row.copy(color = Chrome.muted))
+                }
+                if (failed != null) {
+                    Control({ service.stopWaiting(); service.open() }, inset = 4.dp) {
+                        BasicText("Retry", Modifier.padding(horizontal = 12.dp), style = Chrome.row.copy(color = Chrome.accent))
+                    }
+                }
+                Control(service::openSystemShell, inset = 4.dp) {
+                    BasicText("Use system shell", Modifier.padding(horizontal = 12.dp), style = Chrome.row.copy(color = Chrome.accent))
+                }
+            }
+        }
+    }
+}

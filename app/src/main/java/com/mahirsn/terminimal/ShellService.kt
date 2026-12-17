@@ -70,6 +70,8 @@ class ShellService : Service() {
         private set
     var packagesReady by mutableStateOf(false)
         private set
+    var waiting by mutableStateOf(false)
+        private set
     private val setupWorker = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
@@ -92,12 +94,23 @@ class ShellService : Service() {
     override fun onBind(intent: Intent) = LocalBinder()
 
     fun open() {
-        if (packagesReady) {
-            create(packages.launch(), "Shell", null, null)
-        } else {
-            setUpPackages()
-            create(Launch.android(this), "Shell", null, null)
+        when {
+            packagesReady -> create(packages.launch(), "Shell", null, null)
+            packages.supported -> {
+                setUpPackages()
+                waiting = true
+            }
+            else -> openSystemShell()
         }
+    }
+
+    fun openSystemShell() {
+        waiting = false
+        create(Launch.android(this), "Shell", null, null)
+    }
+
+    fun stopWaiting() {
+        waiting = false
     }
 
     fun setUpPackages() {
@@ -117,6 +130,10 @@ class ShellService : Service() {
             main.post {
                 packagesReady = packages.installed
                 setup = result.exceptionOrNull()?.let { Setup("Setup failed", error = it.message ?: it.javaClass.simpleName) }
+                if (waiting && packagesReady) {
+                    waiting = false
+                    create(packages.launch(), "Shell", null, null)
+                }
             }
         }
     }

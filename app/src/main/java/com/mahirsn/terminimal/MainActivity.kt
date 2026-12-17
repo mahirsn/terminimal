@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(LocalColors provides chrome.controls) {
                     UpdateDialog(updater) { scope.launch { updater.start() } }
+                    SetupDialog(service)
                 }
             }
         }
