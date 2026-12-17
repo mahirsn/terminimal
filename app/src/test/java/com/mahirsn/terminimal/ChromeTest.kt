@@ -21,9 +21,9 @@ class ChromeTest {
         }
     }
 
-    @Test fun nightMatchesTheMeasuredReference() {
+    @Test fun surfacesAreNeutralGrays() {
         val c = chromeFor(Tone.Night)
-        for ((actual, expected) in listOf(c.bar to 0xff282b3d, c.panel to 0xff1d2033, c.card to 0xff32364a, c.field to 0xff141729)) {
+        for ((actual, expected) in listOf(c.bar to 0xff2c2c2c, c.panel to 0xff1e1e1e, c.card to 0xff383838, c.field to 0xff1e1e1e)) {
             val e = Color(expected)
             assertEquals(e.red, actual.red, .04f)
             assertEquals(e.green, actual.green, .04f)

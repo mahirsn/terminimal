@@ -48,17 +48,16 @@ internal object ChromeShape {
 
 internal fun resolveChrome(seed: Color, base: Color): ChromePalette {
     val hue = Hue(seed)
-    val neutral = Hue(base)
     if (base.luminance() > .5f) {
         return ChromePalette(
-            bar = neutral.tint(.955f, .012f, Color(0xffeef0f5)),
-            panel = neutral.tint(.99f, .004f, Color(0xfffbfbfd)),
-            card = neutral.tint(.945f, .014f, Color(0xffe9ecf3)),
-            raised = neutral.tint(.905f, .018f, Color(0xffdde1ea)),
-            field = neutral.tint(.93f, .014f, Color(0xffe4e7ee)),
+            bar = Color(0xfff5f5f5),
+            panel = Color(0xffffffff),
+            card = Color(0xffebebeb),
+            raised = Color(0xffdddddd),
+            field = Color(0xffe6e6e6),
             selected = hue.tint(.89f, .05f, Color(0xffd5e3f7)),
-            text = Color(0xff171b28),
-            muted = neutral.tint(.47f, .03f, Color(0xff5c6275)),
+            text = Color(0xff1e1e1e),
+            muted = Color(0xff666666),
             accent = hue.tint(.52f, .16f, Color(0xff1b67c7)),
             onAccent = Color.White,
             danger = Color(0xffb3261e),
@@ -67,14 +66,14 @@ internal fun resolveChrome(seed: Color, base: Color): ChromePalette {
     }
     val accent = hue.tint(.64f, .17f, Color(0xff2091f6))
     return ChromePalette(
-        bar = neutral.tint(.294f, .033f, Color(0xff282b3d)),
-        panel = neutral.tint(.25f, .036f, Color(0xff1d2033)),
-        card = neutral.tint(.338f, .036f, Color(0xff32364a)),
-        raised = neutral.tint(.384f, .036f, Color(0xff3e4257)),
-        field = neutral.tint(.211f, .036f, Color(0xff141729)),
+        bar = Color(0xff2c2c2c),
+        panel = Color(0xff1e1e1e),
+        card = Color(0xff383838),
+        raised = Color(0xff474747),
+        field = Color(0xff1e1e1e),
         selected = hue.tint(.37f, .079f, Color(0xff1e3c64)),
         text = Color.White,
-        muted = neutral.tint(.75f, .03f, Color(0xffa3a7bb)),
+        muted = Color(0xffababab),
         accent = accent,
         onAccent = if (contrast(Color.White, accent) >= 3f) Color.White else Color(0xff10131c),
         danger = Color(0xfff27a7c),
