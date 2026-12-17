@@ -292,8 +292,8 @@ private fun Fab(items: List<MenuItem>) {
 @Composable
 private fun Field(
     value: String, onValue: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
-    leading: Glyph? = Glyph.Search, mono: Boolean = false, action: String? = null, onAction: () -> Unit = {},
-    focus: FocusRequester? = null
+    leading: Glyph? = Glyph.Search, mono: Boolean = false, action: String? = null,
+    focus: FocusRequester? = null, onAction: () -> Unit = {}
 ) {
     val style = Chrome.row.copy(fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif)
     Row(
