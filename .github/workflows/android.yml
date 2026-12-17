@@ -94,9 +94,12 @@ jobs:
             echo "$KEY" | base64 -d > "$RUNNER_TEMP/dev.jks"
             echo "TERMINIMAL_DEV_KEYSTORE=$RUNNER_TEMP/dev.jks" >> "$GITHUB_ENV"
           fi
-      - run: ./gradlew --no-daemon :terminal:testDebugUnitTest :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullPreview :app:assembleFullRelease
+      - run: ./gradlew --no-daemon :terminal:testDebugUnitTest :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullPreview
         env:
           ORG_GRADLE_PROJECT_reviewSlot: ${{ inputs.reviewSlot && 'true' || 'false' }}
+          ORG_GRADLE_PROJECT_appVersion: ${{ steps.version.outputs.version }}
+      - run: ./gradlew --no-daemon :app:assembleFullRelease
+        env:
           ORG_GRADLE_PROJECT_appVersion: ${{ steps.version.outputs.version }}
           ORG_GRADLE_PROJECT_abiSplits: 'true'
       - name: Publish the release
