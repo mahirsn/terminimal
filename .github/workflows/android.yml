@@ -18,20 +18,74 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
       - run: bash tools/fetch-proot.sh
+      - name: Work out the next version
+        id: version
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+          if [ -z "$last" ]; then
+            version=0.1.0
+            range=HEAD
+            bump=first
+          else
+            range="$last..HEAD"
+            IFS=. read -r major minor patch <<<"${last#v}"
+            subjects=$(git log --format=%s "$range")
+            bodies=$(git log --format=%b "$range")
+            if grep -qE '^[a-z]+(\([^)]*\))?!:' <<<"$subjects" || grep -q 'BREAKING CHANGE' <<<"$bodies"; then
+              bump=major
+              if [ "$major" = 0 ]; then minor=$((minor + 1)); else major=$((major + 1)); minor=0; fi
+              patch=0
+            elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then
+              bump=minor
+              minor=$((minor + 1))
+              patch=0
+            elif grep -qE '^(fix|perf)(\([^)]*\))?:' <<<"$subjects"; then
+              bump=patch
+              patch=$((patch + 1))
+            else
+              bump=none
+            fi
+            version=$major.$minor.$patch
+          fi
+          release=false
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$bump" != none ]; then release=true; fi
+          pick() { git log --format=%s "$range" | grep -E "$1" | sed -E 's/^[a-z]+(\([^)]*\))?!?: */- /' || true; }
+          features=$(pick '^feat')
+          fixes=$(pick '^(fix|perf)')
+          {
+            if [ -n "$features" ]; then printf '### Features\n%s\n\n' "$features"; fi
+            if [ -n "$fixes" ]; then printf '### Fixes\n%s\n\n' "$fixes"; fi
+            printf '### Downloads\n'
+            printf -- '- Most phones and tablets: `terminimal-arm64-v8a.apk`\n'
+            printf -- '- Older 32-bit ARM phones: `terminimal-armeabi-v7a.apk`\n'
+            printf -- '- x86 devices and emulators: `terminimal-x86_64.apk` or `terminimal-x86.apk`\n'
+            printf -- '- Not sure: `terminimal-universal.apk`\n'
+          } > "$RUNNER_TEMP/notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version ($bump), release: $release"
       - name: Decode the development signing key
         env:
           KEY: ${{ secrets.DEV_KEYSTORE_B64 }}
@@ -43,6 +97,23 @@ jobs:
       - run: ./gradlew --no-daemon :terminal:testDebugUnitTest :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullPreview :app:assembleFullRelease
         env:
           ORG_GRADLE_PROJECT_reviewSlot: ${{ inputs.reviewSlot && 'true' || 'false' }}
+          ORG_GRADLE_PROJECT_appVersion: ${{ steps.version.outputs.version }}
+          ORG_GRADLE_PROJECT_abiSplits: 'true'
+      - name: Publish the release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          for apk in app/build/outputs/apk/full/release/app-full-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-full-(.+)-release\.apk$/\1/')
+            cp "$apk" "$RUNNER_TEMP/release/terminimal-$abi.apk"
+          done
+          ls -l "$RUNNER_TEMP/release"
+          gh release create "v$VERSION" "$RUNNER_TEMP"/release/*.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Terminimal $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - uses: actions/upload-artifact@v7
         with:
           name: terminimal-debug
