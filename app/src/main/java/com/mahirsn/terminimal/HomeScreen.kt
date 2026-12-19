@@ -687,6 +687,7 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                         else scope.launch { updater.start() }
                     }
                 }
+                SettingRow("Support Terminimal", "Sponsor the project on GitHub") { links.openUri("https://github.com/sponsors/mahirsn") }
                 SettingRow("Release notes", "Changes in every version") { links.openUri("$repo/releases") }
                 SettingRow("Report a problem", "Open an issue on GitHub") { links.openUri("$repo/issues/new") }
                 SettingRow("Licenses", "Termux packages, PRoot and other components") { links.openUri("$repo/blob/main/THIRD_PARTY.md") }
