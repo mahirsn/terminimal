@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
     private var shell by mutableStateOf<ShellService?>(null)
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            shell = (binder as ShellService.LocalBinder).service
+            shell = (binder as ShellService.LocalBinder).service.also { it.refreshStorage() }
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -58,6 +58,13 @@ class MainActivity : ComponentActivity() {
                 if (tab != null && notify && Build.VERSION.SDK_INT >= 33 &&
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
+            val asked = service.storageAsked
+            LaunchedEffect(asked) {
+                if (asked) {
+                    service.storageAsked = false
+                    Storage.request(this@MainActivity)
+                }
             }
             var terminal by rememberSaveable { mutableStateOf(false) }
             val appearance = service.defaults.appearance
@@ -91,6 +98,16 @@ class MainActivity : ComponentActivity() {
             controller.isAppearanceLightStatusBars = light
             controller.isAppearanceLightNavigationBars = light
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shell?.refreshStorage()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == Storage.REQUEST) shell?.refreshStorage()
     }
 
     override fun onDestroy() {

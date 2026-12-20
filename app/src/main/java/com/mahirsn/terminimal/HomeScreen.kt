@@ -1,5 +1,7 @@
 package com.mahirsn.terminimal
 
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.focus.focusRequester
@@ -674,6 +676,22 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                     "Session notification",
                     if (notify) "On · keeps sessions running in the background" else "Off · Android may stop sessions in the background"
                 ) { service.save(service.defaults.copy(notify = !notify)) }
+                val activity = LocalContext.current as? Activity
+                SettingRow(
+                    "Storage access",
+                    when {
+                        !service.storageGranted -> "Off · tap to let shells use shared storage"
+                        service.storageNote != null -> service.storageNote!!
+                        service.storageLinked -> "On · ~/storage links to shared storage"
+                        else -> "On · tap to create ~/storage"
+                    }
+                ) {
+                    when {
+                        !service.storageGranted -> { service.requestStorageLinks(); activity?.let(Storage::request) }
+                        !service.storageLinked -> service.requestStorageLinks()
+                        else -> activity?.let(Storage::request)
+                    }
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
             SettingsSection("About") {

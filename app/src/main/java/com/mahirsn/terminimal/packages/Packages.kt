@@ -127,7 +127,7 @@ class Packages(private val context: Context) {
                     else -> {
                         file.parentFile?.mkdirs()
                         val bytes = input.readBytes()
-                        file.writeBytes(relocate(bytes))
+                        file.writeBytes(relocate(bytes, app))
                         read += entry.compressedSize.coerceAtLeast(0)
                         if (executable(entry.name)) Os.chmod(file.path, "700".toInt(8))
                         progress("Unpacking", read / total)
@@ -166,7 +166,7 @@ class Packages(private val context: Context) {
             |  dpkg-deb -R "${'$'}deb" "${'$'}work/p"
             |  # Paths in the archive carry the upstream ID as a directory name.
             |  if [ -d "${'$'}work/p/data/data/${'$'}from" ]; then mv "${'$'}work/p/data/data/${'$'}from" "${'$'}work/p/data/data/${'$'}to"; fi
-            |  grep -rlF --null "${'$'}from" "${'$'}work/p" | xargs -0 -r sed -i "s/com\.termux/${'$'}to/g"
+            |  grep -rlF --null "${'$'}from" "${'$'}work/p" | xargs -0 -r sed -i -e "s/com\.termux\.termuxam/@TERMUXAM@/g" -e "s/com\.termux/${'$'}to/g" -e "s/@TERMUXAM@/com.termux.termuxam/g"
             |  find "${'$'}work/p" -type l | while read -r link; do
             |    dest=${'$'}(readlink "${'$'}link")
             |    case "${'$'}dest" in *"${'$'}from"*) ln -sfn "${'$'}(printf %s "${'$'}dest" | sed "s/com\.termux/${'$'}to/g")" "${'$'}link" ;; esac
@@ -203,22 +203,12 @@ class Packages(private val context: Context) {
 
     private fun relocate(text: String) = text.replace(UPSTREAM, app)
 
-    private fun relocate(bytes: ByteArray): ByteArray {
-        val from = UPSTREAM.toByteArray()
-        val to = app.toByteArray()
-        var i = 0
-        while (i <= bytes.size - from.size) {
-            if (bytes[i] == from[0] && matches(bytes, i, from)) {
-                to.copyInto(bytes, i)
-                i += from.size
-            } else i++
-        }
-        return bytes
-    }
-
-    private fun matches(bytes: ByteArray, at: Int, what: ByteArray): Boolean {
-        for (j in what.indices) if (bytes[at + j] != what[j]) return false
-        return true
+    fun repair() {
+        val am = File(prefix, "bin/am")
+        if (!am.isFile) return
+        val text = am.readText()
+        val broken = "$app${CLASSES.removePrefix(UPSTREAM)}"
+        if (broken in text) am.writeText(text.replace(broken, CLASSES))
     }
 
     private fun executable(name: String) = name.startsWith("bin/") || name.startsWith("libexec") ||
@@ -238,6 +228,27 @@ class Packages(private val context: Context) {
     internal companion object {
         const val UPSTREAM = "com.termux"
         const val READY = ".terminimal-ready"
+        const val CLASSES = "com.termux.termuxam"
+
+        fun relocate(bytes: ByteArray, app: String): ByteArray {
+            val from = UPSTREAM.toByteArray()
+            val keep = CLASSES.toByteArray()
+            val to = app.toByteArray()
+            var i = 0
+            while (i <= bytes.size - from.size) {
+                if (bytes[i] == from[0] && matches(bytes, i, from) && !matches(bytes, i, keep)) {
+                    to.copyInto(bytes, i)
+                    i += from.size
+                } else i++
+            }
+            return bytes
+        }
+
+        private fun matches(bytes: ByteArray, at: Int, what: ByteArray): Boolean {
+            if (at + what.size > bytes.size) return false
+            for (j in what.indices) if (bytes[at + j] != what[j]) return false
+            return true
+        }
     }
 }
 
