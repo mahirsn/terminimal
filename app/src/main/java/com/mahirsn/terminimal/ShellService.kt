@@ -129,7 +129,7 @@ class ShellService : Service() {
 
     fun refreshStorage() {
         storageGranted = Storage.granted(this)
-        val targets = Storage.targets(this)
+        val targets = runCatching { Storage.targets(this) }.getOrDefault(emptyList())
         if (storageGranted && linkWhenGranted) {
             linkWhenGranted = false
             storageNote = try {

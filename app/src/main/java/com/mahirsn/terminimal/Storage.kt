@@ -18,9 +18,10 @@ import java.nio.file.LinkOption
 object Storage {
     const val REQUEST = 7
 
-    fun granted(context: Context): Boolean =
+    fun granted(context: Context): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
 
     fun request(activity: Activity) {
         if (Build.VERSION.SDK_INT < 30) {
@@ -56,7 +57,7 @@ object Storage {
 
     fun linked(home: File, targets: List<Pair<String, File>>): Boolean {
         val dir = File(home, "storage")
-        return targets.all { (name, target) ->
+        return targets.isNotEmpty() && targets.all { (name, target) ->
             val link = File(dir, name).toPath()
             Files.isSymbolicLink(link) && Files.readSymbolicLink(link).toString() == target.path
         }
