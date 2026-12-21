@@ -116,7 +116,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
         if (wide) {
             val shown = if (section.rail) section else Section.Hosts
             Column(Modifier.fillMaxSize()) {
-                TopBar(service, resume, start) { section = Section.Linux }
+                TopBar(service, resume, start, browseLinux = { section = Section.Linux })
                 Row(
                     Modifier.fillMaxSize().clip(ChromeShape.panel).background(Chrome.panel)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
