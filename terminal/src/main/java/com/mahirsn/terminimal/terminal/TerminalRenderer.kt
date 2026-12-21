@@ -31,8 +31,9 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
 
     private val client = object : TerminalCallbacks(), TerminalViewClient {
         override fun onSingleTapUp(event: MotionEvent) {
-            if (event.isCtrlPressed || control.state != KeyState.Off) {
-                if (!event.isCtrlPressed) consume(control)
+            val held = event.metaState and KeyEvent.META_CTRL_ON != 0
+            if (held || control.state != KeyState.Off) {
+                if (!held) consume(control)
                 linkAt(event)?.let { onOpen(it); return }
             }
             showKeyboard()

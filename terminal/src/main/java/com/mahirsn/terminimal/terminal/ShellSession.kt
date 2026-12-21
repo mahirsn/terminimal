@@ -45,7 +45,7 @@ class ShellSession(val launch: Launch, onExit: (ShellSession) -> Unit) {
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
             renderer?.copySelection(text)
         }
-        override fun onPasteTextFromClipboard(session: TerminalSession) { renderer?.paste() }
+        override fun onPasteTextFromClipboard(session: TerminalSession?) { renderer?.paste() }
         override fun onTitleChanged(session: TerminalSession) = Unit
         override fun onTerminalCursorStateChange(state: Boolean) = Unit
         override fun onBell(session: TerminalSession) = Unit
