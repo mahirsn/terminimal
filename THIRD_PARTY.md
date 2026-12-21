@@ -1,13 +1,14 @@
 # Font and icon provenance
 
-The Android terminal uses the platform monospace font or one of these unmodified font files. The controls use Android's system sans serif. System fonts are accessed through the platform and are not redistributed.
+The Android terminal uses the platform monospace font or one of these unmodified font files, with Symbols Nerd Font Mono as the fallback for icon glyphs. The controls use Android's system sans serif. System fonts are accessed through the platform and are not redistributed.
 
 | Face | Source and Git blob | License bundled in the APK |
 |---|---|---|
 | JetBrains Mono | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) · `aa310be8b717fe3774f9444dd89d5f4101cc6d10` | [SIL OFL 1.1](app/src/main/assets/licenses/JetBrainsMono.txt) |
 | IBM Plex Mono Regular | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) · `0c9770d5183ba60dc4350d3e011b782a320761ae` | [SIL OFL 1.1](app/src/main/assets/licenses/IBMPlexMono.txt) |
+| Symbols Nerd Font Mono | [Nerd Fonts v3.5.1](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1) `NerdFontsSymbolsOnly.zip` · `3b5a184756f6bc44fe77e7c884ec9fda24084505` | [MIT](app/src/main/assets/licenses/NerdFontsSymbols.txt); bundled glyph sets keep their [own licenses](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/license-audit.md) |
 
-Both binaries and their accompanying licenses were checked with `git hash-object` against the upstream blob IDs. Preserve the licenses with distributions. The launcher mark, notification and control glyphs are project-drawn vectors. No third-party icon font, reference artwork or branded asset is required.
+The binaries and their accompanying licenses were checked with `git hash-object` against the upstream blob IDs. Preserve the licenses with distributions. The launcher mark, notification and control glyphs are project-drawn vectors. No reference artwork or branded asset is required.
 
 ## Linux environment
 

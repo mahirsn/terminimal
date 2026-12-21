@@ -2,16 +2,31 @@ package com.mahirsn.terminimal
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily
 import com.mahirsn.terminimal.terminal.Cursor
 import com.mahirsn.terminimal.terminal.TerminalPalette
+import java.io.File
 
 internal enum class Face(val title: String, private val font: Int = 0) {
     System("System mono"),
     JetBrains("JetBrains Mono", R.font.jetbrains_mono),
     Plex("IBM Plex Mono", R.font.ibm_plex_mono);
 
-    fun load(context: Context): Typeface =
-        if (font == 0) Typeface.MONOSPACE else context.resources.getFont(font)
+    fun load(context: Context): Typeface = runCatching {
+        val main = if (font == 0) family(Font.Builder(File(SYSTEM_MONO)))
+        else family(Font.Builder(context.resources, font))
+        Typeface.CustomFallbackBuilder(main)
+            .addCustomFallback(family(Font.Builder(context.resources, R.font.nerd_symbols)))
+            .setSystemFallback("monospace")
+            .build()
+    }.getOrElse { if (font == 0) Typeface.MONOSPACE else context.resources.getFont(font) }
+
+    private fun family(font: Font.Builder) = FontFamily.Builder(font.build()).build()
+
+    private companion object {
+        const val SYSTEM_MONO = "/system/fonts/DroidSansMono.ttf"
+    }
 }
 
 private fun opaque(rgb: Int) = rgb or 0xff000000.toInt()
