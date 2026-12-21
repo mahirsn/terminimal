@@ -38,8 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.mahirsn.terminimal.terminal.Cursor
@@ -61,50 +59,32 @@ private fun ShellService.apply(tab: ShellService.Tab?, next: Appearance) {
 internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit, tab: ShellService.Tab? = null) {
     val current = appearanceOf(service, tab)
     val chrome = remember(current.tone, tab == null) { if (tab == null) homeChrome else sessionChrome(current.tone) }
-    Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        CompositionLocalProvider(LocalChrome provides chrome, LocalColors provides chrome.controls) {
-            BoxWithConstraints(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val compact = maxWidth < 600.dp
-                Column(
-                    Modifier.widthIn(max = 640.dp).fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier.heightIn(max = 570.dp))
-                        .background(Chrome.panel, ChromeShape.group)
+    CompositionLocalProvider(LocalChrome provides chrome) {
+        Window("Terminal theme & font", dismiss, action = { if (tab != null) MakeDefault(service, tab) }) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val compact = maxWidth < 560.dp
+                LazyVerticalGrid(
+                    if (compact) GridCells.Adaptive(96.dp) else GridCells.Fixed(5),
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        Control(dismiss, Modifier.align(Alignment.CenterStart), label = "Close") {
-                            ControlIcon(Glyph.Close, Chrome.text, Modifier.size(20.dp))
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            BasicText("Terminal theme & font", Modifier.semantics { heading() }, style = Chrome.boldTitle)
-                            if (tab != null) BasicText(scope(tab), style = Chrome.cardCaption, maxLines = 1)
-                        }
-                        if (tab != null) MakeDefault(service, tab, Modifier.align(Alignment.CenterEnd))
-                    }
-                    LazyVerticalGrid(
-                        if (compact) GridCells.Adaptive(96.dp) else GridCells.Fixed(5),
-                        Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (compact) {
-                                    Stepper(current) { service.apply(tab, it) }
-                                    FontPicker(current, Modifier.fillMaxWidth()) { service.apply(tab, it) }
-                                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Stepper(current) { service.apply(tab, it) }
-                                    FontPicker(current, Modifier.weight(1f)) { service.apply(tab, it) }
-                                }
-                                CursorPicker(current) { service.apply(tab, it) }
-                                Spacer(Modifier.height(4.dp))
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (compact) {
+                                Stepper(current) { service.apply(tab, it) }
+                                FontPicker(current, Modifier.fillMaxWidth()) { service.apply(tab, it) }
+                            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Stepper(current) { service.apply(tab, it) }
+                                FontPicker(current, Modifier.weight(1f)) { service.apply(tab, it) }
                             }
+                            CursorPicker(current) { service.apply(tab, it) }
+                            Spacer(Modifier.height(4.dp))
                         }
-                        items(Tone.entries, key = { it.name }) { tone ->
-                            ThemeCard(tone, tone == current.tone) { service.apply(tab, current.copy(tone = tone)) }
-                        }
+                    }
+                    items(Tone.entries, key = { it.name }) { tone ->
+                        ThemeCard(tone, tone == current.tone) { service.apply(tab, current.copy(tone = tone)) }
                     }
                 }
             }
@@ -115,30 +95,25 @@ internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit, tab: Sh
 @Composable
 internal fun AppearancePanel(service: ShellService, tab: ShellService.Tab, modifier: Modifier = Modifier) {
     val current = appearanceOf(service, tab)
-    Column(modifier.background(Chrome.panel, ChromeShape.group)) {
-        Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 15.dp, end = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                BasicText("Appearance", style = Chrome.row.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                BasicText(scope(tab), style = Chrome.cardCaption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            MakeDefault(service, tab)
-        }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 15.dp, end = 15.dp, bottom = 16.dp)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("Font size", Modifier.weight(1f), style = Chrome.row.copy(color = Chrome.muted))
-                        Stepper(current) { service.apply(tab, it) }
-                    }
-                    FontPicker(current, Modifier.fillMaxWidth()) { service.apply(tab, it) }
-                    CursorPicker(current) { service.apply(tab, it) }
-                    BasicText("Themes", Modifier.padding(top = 8.dp).semantics { heading() },
-                        style = Chrome.row.copy(color = Chrome.muted, fontWeight = FontWeight.Bold))
+    LazyColumn(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 5.dp, bottom = 16.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(scope(tab), Modifier.weight(1f), style = Chrome.cardCaption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    MakeDefault(service, tab)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText("Font size", Modifier.weight(1f), style = Chrome.row.copy(color = Chrome.muted))
+                    Stepper(current) { service.apply(tab, it) }
+                }
+                FontPicker(current, Modifier.fillMaxWidth()) { service.apply(tab, it) }
+                CursorPicker(current) { service.apply(tab, it) }
+                BasicText("Themes", Modifier.padding(top = 8.dp).semantics { heading() },
+                    style = Chrome.row.copy(color = Chrome.muted, fontWeight = FontWeight.Bold))
             }
-            items(Tone.entries, key = { it.name }) { tone ->
-                ThemeRow(tone, tone == current.tone) { service.apply(tab, current.copy(tone = tone)) }
-            }
+        }
+        items(Tone.entries, key = { it.name }) { tone ->
+            ThemeRow(tone, tone == current.tone) { service.apply(tab, current.copy(tone = tone)) }
         }
     }
 }

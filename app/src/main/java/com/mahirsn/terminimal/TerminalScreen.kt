@@ -5,9 +5,9 @@ import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
@@ -30,7 +30,6 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
     var editPanel by remember { mutableStateOf(false) }
     var newSession by remember { mutableStateOf(false) }
     val appearance = active.appearance ?: service.defaults.appearance
-    var side by rememberSaveable { mutableStateOf(false) }
     val keys = active.keys ?: service.defaults.keys
     val face = remember(appearance.face, context) { appearance.face.load(context) }
     val colors = controlColors(appearance.tone)
@@ -56,8 +55,10 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.shortcut).windowInsetsPadding(nav)) {
             val panelHeight = lastIme.coerceIn(144.dp, 360.dp).coerceAtMost(maxHeight * .45f)
             val wide = maxWidth >= 600.dp
-            Column(Modifier.fillMaxSize().then(if (panel) Modifier else Modifier.imePadding())) {
+            val side = wide && (service.side ?: (maxWidth >= 840.dp))
+            Column(Modifier.fillMaxSize().then(if (panel && !wide) Modifier else Modifier.imePadding())) {
                 val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                val toggleKeyboard = { if (imeVisible) renderer.hideKeyboard() else renderer.showKeyboard() }
                 if (wide) {
                     CompositionLocalProvider(LocalColors provides chrome.controls) {
                         Box(Modifier.fillMaxWidth().background(chrome.bar)) {
@@ -67,9 +68,9 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                                 browseLinux = onBack, home = onBack,
                                 style = { editPanel = false; menu = it }
                             ) {
-                                Control({ side = !side }, label = if (side) "Close appearance" else "Appearance",
+                                Control({ service.showSide(!side) }, label = if (side) "Hide side panel" else "Show side panel",
                                     fill = if (side) chrome.raised else Color.Transparent, shape = ChromeShape.chip, inset = 5.dp, minSize = 40.dp) {
-                                    ControlIcon(Glyph.Appearance, chrome.text, Modifier.size(20.dp))
+                                    ControlIcon(Glyph.SidePanel, if (side) chrome.text else chrome.muted, Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -106,25 +107,32 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                     onRelease = { it.release() },
                     update = { it.bind(active.session, appearance.tone.palette, appearance.cursor, face, appearance.size) }
                 )
-                if (wide && side) {
+                if (side) {
                     CompositionLocalProvider(LocalColors provides chrome.controls) {
-                        AppearancePanel(service, active, Modifier.windowInsetsPadding(sides).padding(end = 10.dp, bottom = 10.dp).width(290.dp).fillMaxHeight())
+                        SidePanel(
+                            service, active, ctrl, alt, imeVisible, toggleKeyboard,
+                            customize = { editPanel = true; menu = active }, press = { renderer.press(it) },
+                            insert = { text, run -> renderer.insert(text, run) },
+                            modifier = Modifier.windowInsetsPadding(sides).padding(end = 10.dp, bottom = 10.dp).width(290.dp).fillMaxHeight()
+                        )
                     }
                 }
                 }
-                val toggleKeyboard = { if (imeVisible) renderer.hideKeyboard() else renderer.showKeyboard() }
                 if (wide) {
-                    val surface = Color(appearance.tone.palette.background)
-                    Row(Modifier.fillMaxWidth().background(surface).windowInsetsPadding(sides), verticalAlignment = Alignment.CenterVertically) {
-                        SessionAction(
-                            if (imeVisible) Glyph.KeyboardHide else Glyph.Keyboard,
-                            if (imeVisible) "Hide keyboard" else "Show keyboard", toggleKeyboard
-                        )
-                        if (keys.visible) Box(Modifier.weight(1f)) {
-                            ShortcutBar(keys.groups, panel, ctrl, alt, WindowInsets(0), toggle = {
-                                if (imeVisible) renderer.hideKeyboard()
-                                expanded = !panel
-                            }, press = { renderer.press(it) }, surface = surface)
+                    if (!side) CompositionLocalProvider(LocalColors provides chrome.controls) {
+                        Row(
+                            Modifier.fillMaxWidth().background(chrome.bar).clip(ChromeShape.panel).background(chrome.panel)
+                                .windowInsetsPadding(sides).padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                if (keys.visible) ShortcutBar(keys.groups, false, ctrl, alt, WindowInsets(0), toggle = null,
+                                    press = { renderer.press(it) }, surface = chrome.panel)
+                            }
+                            SessionAction(
+                                if (imeVisible) Glyph.KeyboardHide else Glyph.Keyboard,
+                                if (imeVisible) "Hide keyboard" else "Show keyboard", toggleKeyboard
+                            )
                         }
                     }
                 } else ControlDeck(sides) {
@@ -145,24 +153,26 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                         }, press = { renderer.press(it) }, surface = Color(appearance.tone.palette.background))
                     }
                 }
-                if (panel) {
+                if (panel && !wide) {
                     ExpandedKeys(keys.groups, ctrl, alt, panelHeight, sides,
                         edit = { editPanel = true; menu = active }, press = { renderer.press(it) })
                 }
             }
         }
-        closing?.takeIf { it in service.tabs }?.let { tab ->
-            CloseDialog(tab.label, dismiss = { closing = null }) {
-                closing = null
-                service.close(tab)
+        CompositionLocalProvider(LocalColors provides chrome.controls) {
+            closing?.takeIf { it in service.tabs }?.let { tab ->
+                CloseDialog(tab.label, dismiss = { closing = null }) {
+                    closing = null
+                    service.close(tab)
+                }
             }
-        }
-        if (newSession) NewSessionSheet(service) { newSession = false }
-        menu?.takeIf { it in service.tabs }?.let { tab ->
-            SessionMenu(tab, service, editPanel, dismiss = { menu = null }, close = {
-                menu = null
-                closing = tab
-            })
+            if (newSession) NewSessionSheet(service) { newSession = false }
+            menu?.takeIf { it in service.tabs }?.let { tab ->
+                SessionMenu(tab, service, editPanel, dismiss = { menu = null }, close = {
+                    menu = null
+                    closing = tab
+                })
+            }
         }
     }
 }

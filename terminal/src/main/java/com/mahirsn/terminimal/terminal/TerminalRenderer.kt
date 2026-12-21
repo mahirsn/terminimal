@@ -171,6 +171,11 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
         target.writeCodePoint(consume(alt), point)
     }
 
+    fun insert(text: String, run: Boolean) {
+        terminal.mEmulator?.paste(text)
+        if (run) terminal.mTermSession?.write("\r")
+    }
+
     fun pasteClipboard() = paste()
 
     private fun linkAt(event: MotionEvent): String? {

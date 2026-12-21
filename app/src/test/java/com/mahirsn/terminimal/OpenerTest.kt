@@ -42,7 +42,7 @@ class OpenerTest {
         val pid = File("/proc/self").canonicalFile.name.toInt()
         File(rootfs, "tmp/${Opener.CWD_PREFIX}$pid").writeText("/srv/data\n")
         assertEquals(listOf("/srv/data"), Opener.guestCwds(pid, rootfs))
-        assertEquals("PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/.terminimal-cwd-\$\$ 2>/dev/null", Opener.REPORT_CWD)
+        assertEquals("PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/.terminimal-cwd-\$\$ 2>/dev/null; history -a 2>/dev/null", Opener.REPORT_CWD)
     }
 
     @Test

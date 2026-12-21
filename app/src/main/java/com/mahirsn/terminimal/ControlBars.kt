@@ -295,7 +295,7 @@ private fun SessionTab(
 @Composable
 internal fun ShortcutBar(
     groups: List<List<Shortcut>>, expanded: Boolean, ctrl: KeyState, alt: KeyState,
-    sides: WindowInsets, toggle: () -> Unit, press: (Shortcut) -> Unit,
+    sides: WindowInsets, toggle: (() -> Unit)?, press: (Shortcut) -> Unit,
     surface: Color = LocalColors.current.session
 ) {
     val colors = LocalColors.current
@@ -305,7 +305,7 @@ internal fun ShortcutBar(
             .scrollStrip(rememberScrollState(), colors.shortcut),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Control(toggle, label = if (expanded) "Collapse keys" else "Expand keys") {
+        if (toggle != null) Control(toggle, label = if (expanded) "Collapse keys" else "Expand keys") {
             ControlIcon(if (expanded) Glyph.Hide else Glyph.Grid, colors.secondary, Modifier.size(Metrics.inlineIcon))
         }
         groups.forEachIndexed { index, group ->
@@ -401,10 +401,10 @@ private fun ShortcutKey(
             ControlIcon(item.glyph, ink, Modifier.size(Metrics.icon))
         } else {
             BasicText(
-                item.label,
+                item.caption,
                 Modifier.padding(horizontal = if (state == null) 6.dp else 13.dp, vertical = 6.dp)
                     .offset(x = if (state == KeyState.Locked) (-4).dp else 0.dp),
-                style = if (panel && item.label.length == 1) Type.action.copy(color = ink)
+                style = if (panel && item.caption.length == 1) Type.action.copy(color = ink)
                     else Type.key.copy(color = ink),
                 maxLines = 1, softWrap = false
             )

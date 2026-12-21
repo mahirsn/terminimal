@@ -43,6 +43,7 @@ class Packages(private val context: Context) {
                 "TERM=xterm-256color",
                 "COLORTERM=truecolor",
                 "LANG=en_US.UTF-8",
+                "PROMPT_COMMAND=history -a",
                 "TERMUX__ROOTFS=${root.path}",
                 "TERMUX__PREFIX=$usr",
                 "TERMUX__HOME=${home.path}",

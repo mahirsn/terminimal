@@ -66,6 +66,7 @@ internal enum class Section(val title: String, val glyph: Glyph, val rail: Boole
     Hosts("Hosts", Glyph.Server, rail = true, bottom = true),
     Connections("Connections", Glyph.Prompt, rail = false, bottom = true),
     Linux("Linux", Glyph.Linux, rail = true, bottom = false),
+    Snippets("Snippets", Glyph.Snippet, rail = true, bottom = true),
     Settings("Settings", Glyph.Gear, rail = true, bottom = true),
 }
 
@@ -114,6 +115,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
                 Section.Hosts -> HostsPage(service, wide, start, resume) { section = Section.Linux }
                 Section.Connections -> ConnectionsPage(service, resume, start) { section = Section.Linux }
                 Section.Linux -> LinuxPage(service, wide, start, back = if (wide) null else ({ section = Section.Hosts }))
+                Section.Snippets -> SnippetsPage(service, wide)
                 Section.Settings -> SettingsPage(service, wide, { appearance = true }) { shortcuts = true }
             }
         }
@@ -556,6 +558,41 @@ private fun HostsPage(
         }
     }
     removing?.let { distro -> RemoveDialog(service, distro) { removing = null } }
+}
+
+@Composable
+private fun SnippetsPage(service: ShellService, wide: Boolean) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Snippet?>(null) }
+    val q = query.trim()
+    val shown = service.snippets.filter { it.matches(q) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (!wide) TitleBar("Snippets")
+            if (service.snippets.isEmpty()) {
+                Empty(Glyph.Snippet, "Create your first snippet",
+                    "Save the commands you type often and run them from any session with one tap.", Modifier.fillMaxSize())
+            } else Scroll(pagePadding(wide)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Field(query, { query = it }, "Search snippets", (if (wide) Modifier.widthIn(max = 300.dp) else Modifier).fillMaxWidth())
+                }
+                GroupTitle("Snippets")
+                Grid(shown) { snippet, modifier ->
+                    HostCard({ Tile(Chrome.accent, Glyph.Snippet, ink = Chrome.onAccent) }, snippet.title, snippet.preview, modifier,
+                        label = "Edit ${snippet.title}") { editing = snippet }
+                }
+                if (shown.isEmpty()) BasicText("No snippets match “$q”", Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+                    style = Chrome.row.copy(color = Chrome.muted))
+            }
+        }
+        Control({ adding = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp).size(56.dp).shadow(6.dp, ChromeShape.fab),
+            label = "New snippet", fill = Chrome.accent, shape = ChromeShape.fab, inset = 0.dp) {
+            ControlIcon(Glyph.Add, Chrome.onAccent, Modifier.size(24.dp))
+        }
+    }
+    if (adding) SnippetEditor(service, null) { adding = false }
+    editing?.let { SnippetEditor(service, it) { editing = null } }
 }
 
 @Composable

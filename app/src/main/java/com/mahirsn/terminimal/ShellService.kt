@@ -54,6 +54,34 @@ class ShellService : Service() {
         if (notify && openTabs.isNotEmpty()) showNotification()
     }
 
+    internal var snippets by mutableStateOf<List<Snippet>>(emptyList())
+        private set
+
+    internal fun saveSnippet(old: Snippet?, next: Snippet) {
+        val index = snippets.indexOf(old)
+        storeSnippets(if (index < 0) snippets + next else snippets.toMutableList().also { it[index] = next })
+    }
+
+    internal fun removeSnippet(snippet: Snippet) = storeSnippets(snippets - snippet)
+
+    private fun storeSnippets(next: List<Snippet>) {
+        snippets = next
+        prefs.edit().putString("snippets", Snippet.encode(next)).apply()
+    }
+
+    internal fun history(tab: Tab): List<String> = tab.distro?.let {
+        val rootfs = store.rootfs(it)
+        History.read(rootfs, File(rootfs, "root"))
+    } ?: History.read(packages.home, packages.home)
+
+    internal var side by mutableStateOf<Boolean?>(null)
+        private set
+
+    internal fun showSide(show: Boolean) {
+        side = show
+        prefs.edit().putBoolean("side", show).apply()
+    }
+
     private var wake: PowerManager.WakeLock? = null
     val awake get() = wake?.isHeld == true
 
@@ -155,6 +183,8 @@ class ShellService : Service() {
     override fun onCreate() {
         super.onCreate()
         defaults = Defaults.read(prefs)
+        snippets = Snippet.decode(prefs.getString("snippets", null))
+        side = if (prefs.contains("side")) prefs.getBoolean("side", true) else null
         worker.execute { store.list().let { main.post { distros = it } } }
         runCatching { watchStorageRequests() }
         refreshStorage()

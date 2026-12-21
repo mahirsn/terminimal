@@ -83,4 +83,30 @@ class ProfilesTest {
         assertEquals("terminimal-universal.apk", pickAsset(names, "armeabi-v7a"))
         assertEquals("Features\n•  Faster tabs", releaseNotes("### Features\n- Faster tabs\n\n### Downloads\n- x"))
     }
+
+    @Test fun panelRowsAlwaysFillTheirColumns() {
+        val rows = packKeys(ShortcutProfile().keys + Shortcut.find("TmuxSplit")!!)
+        assertEquals(ShortcutProfile().keys.size + 1, rows.sumOf { it.size })
+        assertTrue(rows.dropLast(1).all { row -> row.sumOf { it.second } == KEY_COLUMNS })
+        assertTrue(rows.last().sumOf { it.second } <= KEY_COLUMNS)
+        assertTrue(packKeys(emptyList()).isEmpty())
+        assertEquals("shift+tab", Shortcut.ShiftTab.caption)
+        assertEquals("ctrl+B, %", Shortcut.find("TmuxSplit")!!.caption)
+        assertEquals("pgUp", Shortcut.PgUp.caption)
+        assertEquals("ctrl+C", Shortcut.find("CtrlC")!!.caption)
+    }
+
+    @Test fun snippetsAndHistoryParse() {
+        val all = listOf(Snippet("Logs", "tail -f a.log\necho ş"), Snippet("", "ls"))
+        assertEquals(all, Snippet.decode(Snippet.encode(all)))
+        assertTrue(Snippet.decode(null).isEmpty())
+        assertTrue(Snippet.decode("not base64!").isEmpty())
+        assertEquals(listOf("ls", "cd /tmp"), History.parse("ls\n#1700000000\ncd /tmp\n\nls\n"))
+        val root = java.nio.file.Files.createTempDirectory("history").toFile()
+        assertTrue(History.read(root, root).isEmpty())
+        java.io.File(root, ".bash_history").writeText("one\ntwo\n")
+        assertEquals(listOf("two", "one"), History.read(root, root))
+        assertTrue(History.read(java.io.File(root, "guest"), root).isEmpty())
+        root.deleteRecursively()
+    }
 }

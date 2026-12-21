@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -34,8 +35,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
-private val rowHeight = 64.dp
-private val rowGap = 8.dp
+private val rowHeight = 55.dp
+private val rowGap = 5.dp
 
 @Composable
 internal fun KeyEditor(tab: ShellService.Tab?, service: ShellService, dismiss: () -> Unit) {
@@ -48,8 +49,8 @@ internal fun KeyEditor(tab: ShellService.Tab?, service: ShellService, dismiss: (
         else service.save(service.defaults.copy(keys = next))
     }
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        CompositionLocalProvider(LocalColors provides Chrome.controls) {
-            Box(Modifier.fillMaxSize().background(Chrome.panel).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        WindowFrame {
+            Box(Modifier.fillMaxSize()) {
                 val index = editing
                 if (adding || index != null) {
                     BackHandler { editing = null; adding = false }
@@ -84,25 +85,11 @@ internal fun KeyEditor(tab: ShellService.Tab?, service: ShellService, dismiss: (
 }
 
 @Composable
-private fun Header(title: String, back: () -> Unit, backGlyph: Glyph, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Control(back, label = if (backGlyph == Glyph.Close) "Close" else "Back") {
-            ControlIcon(backGlyph, Chrome.text, Modifier.size(if (backGlyph == Glyph.Close) 22.dp else 26.dp))
-        }
-        BasicText(title, Modifier.weight(1f).padding(start = 6.dp), style = Chrome.screenTitle.copy(fontSize = 20.sp))
-        actions()
-    }
-}
-
-@Composable
 private fun KeyCap(item: Shortcut?, modifier: Modifier = Modifier, selected: Boolean = false) {
     val shape = Metrics.keyShape
     Box(
-        modifier.height(40.dp).widthIn(min = 44.dp)
-            .background(if (item == null) Chrome.field else Chrome.raised, shape)
+        modifier.height(30.dp).widthIn(min = 36.dp)
+            .background(if (item == null) Chrome.field else Chrome.card, shape)
             .then(if (selected) Modifier.border(2.dp, Chrome.accent, shape) else Modifier)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
@@ -110,7 +97,7 @@ private fun KeyCap(item: Shortcut?, modifier: Modifier = Modifier, selected: Boo
         when {
             item == null -> Unit
             item.glyph != null -> ControlIcon(item.glyph, Chrome.text, Modifier.size(Metrics.icon))
-            else -> BasicText(item.label, style = Type.key.copy(color = Chrome.text), maxLines = 1, softWrap = false)
+            else -> BasicText(item.caption, style = Type.key.copy(color = Chrome.text), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -127,7 +114,7 @@ private fun Groups(
     val current by rememberUpdatedState(profile)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Header("Shortcut keys", dismiss, Glyph.Close) {
+            WindowHeader("Customize keyboard", dismiss) {
                 Control(reset, label = "Reset to default") {
                     ControlIcon(Glyph.Undo, Chrome.text, Modifier.size(22.dp))
                 }
@@ -137,7 +124,7 @@ private fun Groups(
                     .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
             ) {
                 BasicText(
-                    "Keys appear on the bar in these groups. Tap a group to change it, drag ≡ to reorder.",
+                    "Reorder the groups below to customize your terminal keyboard. Tap a group to change it.",
                     Modifier.fillMaxWidth().padding(bottom = 14.dp),
                     style = Chrome.cardCaption.copy(textAlign = TextAlign.Center)
                 )
@@ -154,7 +141,7 @@ private fun Groups(
                                         shape = ChromeShape.card
                                         clip = lifted
                                     }
-                                    .background(if (lifted) Chrome.raised else Chrome.card, ChromeShape.card),
+                                    .background(if (lifted) Chrome.raised else lerp(Chrome.panel, Chrome.card, .5f), ChromeShape.tile),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Control(
@@ -265,7 +252,7 @@ private fun GroupEditor(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Header(title, back, Glyph.Back) {
+        WindowHeader(title, back, Glyph.Back) {
             Control({ if (chosen.isNotEmpty()) save(chosen) }, label = "Save group") {
                 ControlIcon(Glyph.Check, if (chosen.isNotEmpty()) Chrome.accent else Chrome.raised, Modifier.size(24.dp))
             }
@@ -309,7 +296,7 @@ private fun GroupEditor(
                     if (category == Category.Custom) {
                         Control({ creating = true }, label = "New key", inset = 0.dp, minSize = 40.dp) {
                             Row(
-                                Modifier.height(40.dp).border(1.dp, Chrome.raised, Metrics.keyShape).padding(horizontal = 12.dp),
+                                Modifier.height(30.dp).border(1.dp, Chrome.raised, Metrics.keyShape).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 ControlIcon(Glyph.Add, Chrome.accent, Modifier.size(18.dp))

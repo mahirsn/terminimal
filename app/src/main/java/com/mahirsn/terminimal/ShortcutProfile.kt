@@ -17,6 +17,13 @@ internal data class Shortcut(
     val id: String, val label: String, val send: Send, val category: Category, val glyph: Glyph? = null
 ) {
     val modifier get() = this == Ctrl || this == Alt
+    val caption get() = when {
+        this == ShiftTab -> "shift+tab"
+        category == Category.Tmux -> "ctrl+B" + label.removePrefix("^B").trim().let { if (it.isEmpty()) "" else ", $it" }
+        category == Category.Control -> "ctrl+${label.drop(1)}"
+        category == Category.Function || category == Category.Symbols || category == Category.Custom -> label
+        else -> label.replaceFirstChar(Char::lowercase)
+    }
     val repeats get() = (send as? Send.Code)?.code in setOf(
         KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN,
         KEYCODE_DEL, KEYCODE_FORWARD_DEL, KEYCODE_PAGE_UP, KEYCODE_PAGE_DOWN, KEYCODE_SPACE

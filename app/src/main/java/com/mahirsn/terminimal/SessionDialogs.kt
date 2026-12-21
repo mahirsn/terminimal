@@ -31,7 +31,7 @@ internal fun Sheet(
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth()
-                .background(c.session, RoundedCornerShape(20.dp)).padding(vertical = 6.dp)) {
+                .background(c.shortcut, RoundedCornerShape(24.dp)).padding(vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Control(dismiss, label = "Dismiss") {
                         ControlIcon(Glyph.Close, c.secondary, Modifier.size(18.dp))
@@ -107,7 +107,7 @@ internal fun Confirm(
     val c = LocalColors.current
     Dialog(onDismissRequest = dismiss) {
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()
-            .background(c.session, RoundedCornerShape(24.dp)).padding(start = 24.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
+            .background(c.shortcut, RoundedCornerShape(24.dp)).padding(start = 24.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
             BasicText(title, Modifier.padding(end = 12.dp),
                 style = Type.action.copy(color = c.primary, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold))
             Spacer(Modifier.height(10.dp))

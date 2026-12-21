@@ -56,7 +56,7 @@ internal object Opener {
 
     const val GUEST_HOME = "/root"
     const val CWD_PREFIX = ".terminimal-cwd-"
-    const val REPORT_CWD = "PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/$CWD_PREFIX\$\$ 2>/dev/null"
+    const val REPORT_CWD = "PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/$CWD_PREFIX\$\$ 2>/dev/null; history -a 2>/dev/null"
 
     fun resolve(path: String, cwds: List<String>, home: File, rootfs: File?): File? {
         val guestHome = if (rootfs != null) GUEST_HOME else home.path
