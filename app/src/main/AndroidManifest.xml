@@ -39,6 +39,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/updates" />
         </provider>
+        <provider
+            android:name=".OpenProvider"
+            android:authorities="${applicationId}.open"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <service
             android:name=".ShellService"
             android:exported="false"

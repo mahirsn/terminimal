@@ -126,6 +126,8 @@ class DistroStore(private val context: Context) {
 
     private fun isLink(file: File) = java.nio.file.Files.isSymbolicLink(file.toPath())
 
+    fun rootfs(distro: Distro) = File(File(dir, distro.id), ROOTFS)
+
     fun launch(distro: Distro): Launch {
         val folder = File(dir, distro.id)
         val rootfs = File(folder, ROOTFS)

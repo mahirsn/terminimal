@@ -54,10 +54,16 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
             Column(Modifier.fillMaxSize().then(if (panel) Modifier else Modifier.imePadding())) {
                 val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                 AndroidView(
-                    factory = {
+                    factory = { context ->
                         renderer.onModifiersChanged = { control, alternate ->
                             ctrl = control
                             alt = alternate
+                        }
+                        renderer.onOpen = { target ->
+                            service.active?.let { tab ->
+                                Opener.open(context, target, tab.session.pid, service.packages.home,
+                                    tab.distro?.let(service.store::rootfs))
+                            }
                         }
                         renderer.onZoom = { step ->
                             val current = service.defaults.appearance

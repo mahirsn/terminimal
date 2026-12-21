@@ -27,14 +27,26 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
     private var alt = ModifierKey(timeout)
     var onModifiersChanged: (KeyState, KeyState) -> Unit = { _, _ -> }
     var onZoom: (Int) -> Unit = {}
+    var onOpen: (String) -> Unit = {}
 
     private val client = object : TerminalCallbacks(), TerminalViewClient {
-        override fun onSingleTapUp(event: MotionEvent) = showKeyboard()
+        override fun onSingleTapUp(event: MotionEvent) {
+            if (event.isCtrlPressed || control.state != KeyState.Off) {
+                if (!event.isCtrlPressed) consume(control)
+                linkAt(event)?.let { onOpen(it); return }
+            }
+            showKeyboard()
+        }
         override fun readControlKey() = consume(control)
         override fun readAltKey() = consume(alt)
         override fun readShiftKey() = false
         override fun readFnKey() = false
-        override fun onKeyDown(code: Int, event: KeyEvent, session: TerminalSession) = false
+        override fun onKeyDown(code: Int, event: KeyEvent, session: TerminalSession): Boolean {
+            if (code != KeyEvent.KEYCODE_DEL || event.isAltPressed) return false
+            if (!event.isCtrlPressed && !consume(control)) return false
+            session.write("\u0017")
+            return true
+        }
         override fun onKeyUp(code: Int, event: KeyEvent) = false
         override fun onCodePoint(code: Int, ctrl: Boolean, session: TerminalSession) = false
         override fun onLongPress(event: MotionEvent) = false
@@ -159,6 +171,21 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
     }
 
     fun pasteClipboard() = paste()
+
+    private fun linkAt(event: MotionEvent): String? {
+        val emulator = terminal.mEmulator ?: return null
+        val screen = emulator.screen
+        val (column, row) = terminal.getColumnAndRow(event, true).let { it[0] to it[1] }
+        val columns = emulator.mColumns
+        val top = -screen.activeTranscriptRows
+        if (row !in top until emulator.mRows || column !in 0 until columns) return null
+        var first = row
+        while (first > top && row - first < 8 && screen.getLineWrap(first - 1)) first--
+        var last = row
+        while (last < emulator.mRows - 1 && last - row < 8 && screen.getLineWrap(last)) last++
+        val text = screen.getSelectedText(0, first, columns, last, true, false)
+        return Links.at(text, (row - first) * columns + column)
+    }
 
     private fun consume(key: ModifierKey): Boolean {
         val active = key.consume()
