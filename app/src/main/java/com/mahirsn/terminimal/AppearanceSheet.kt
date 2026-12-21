@@ -1,13 +1,16 @@
 package com.mahirsn.terminimal
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,20 +126,6 @@ private fun ThemeCard(tone: Tone, checked: Boolean, modifier: Modifier, select: 
 }
 
 @Composable
-private fun Themes(current: Tone, columns: Int, select: (Tone) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tone.entries.chunked(columns).forEach { group ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                group.forEach { tone ->
-                    ThemeCard(tone, tone == current, Modifier.weight(1f)) { select(tone) }
-                }
-                repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     BasicText(
         title, Modifier.padding(top = 26.dp, bottom = 10.dp).semantics { heading() },
@@ -166,23 +155,16 @@ private fun Segment(label: String, checked: Boolean, onClick: () -> Unit, conten
     )
 }
 
+internal fun appearanceOf(service: ShellService, tab: ShellService.Tab?) = tab?.appearance ?: service.defaults.appearance
+
 @Composable
-internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit) {
-    var current by remember { mutableStateOf(service.defaults.appearance) }
+internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit, tab: ShellService.Tab? = null) {
+    val current = appearanceOf(service, tab)
     val chrome = remember(current.tone) { chromeFor(current.tone) }
-    fun apply(next: Appearance) {
-        current = next
-        service.save(service.defaults.copy(appearance = next))
-    }
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         CompositionLocalProvider(LocalChrome provides chrome, LocalColors provides chrome.controls) {
             Column(Modifier.fillMaxSize().background(Chrome.panel).windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Control(dismiss, label = "Back") {
-                        ControlIcon(Glyph.Back, Chrome.text, Modifier.size(26.dp))
-                    }
-                    BasicText("Appearance", Modifier.padding(start = 6.dp), style = Chrome.screenTitle.copy(fontSize = 20.sp))
-                }
+                AppearanceHeader(service, tab, Glyph.Back, "Back", dismiss)
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                     val columns = when {
                         maxWidth >= 840.dp -> 5
@@ -190,78 +172,179 @@ internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit) {
                         maxWidth >= 360.dp -> 3
                         else -> 2
                     }
-                    Column(
-                        Modifier.widthIn(max = 960.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp)
+                    AppearanceEditor(service, tab, columns, Modifier.widthIn(max = 960.dp).fillMaxWidth(), preview = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AppearancePanel(service: ShellService, tab: ShellService.Tab, close: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.background(Chrome.panel)) {
+        AppearanceHeader(service, tab, Glyph.Close, "Close appearance", close)
+        AppearanceEditor(service, tab, 2, Modifier.fillMaxWidth().weight(1f), preview = false)
+    }
+}
+
+@Composable
+private fun AppearanceHeader(service: ShellService, tab: ShellService.Tab?, glyph: Glyph, label: String, close: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Control(close, label = label) {
+            ControlIcon(glyph, Chrome.text, Modifier.size(if (glyph == Glyph.Back) 26.dp else 20.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            BasicText("Appearance", style = Chrome.screenTitle.copy(fontSize = 20.sp), maxLines = 1)
+            BasicText(
+                if (tab == null) "Default for new sessions" else if (tab.appearance == null) "${tab.label} · default" else "${tab.label} only",
+                style = Chrome.cardCaption, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (tab?.appearance != null) {
+            val current = tab.appearance!!
+            Control({
+                service.save(service.defaults.copy(appearance = current))
+                service.tabs.filter { it.appearance == current }.forEach { it.appearance = null }
+            }, label = "Make default", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp) {
+                BasicText("Make default", Modifier.padding(horizontal = 12.dp), style = Chrome.nav)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceEditor(service: ShellService, tab: ShellService.Tab?, columns: Int, modifier: Modifier, preview: Boolean) {
+    val current = appearanceOf(service, tab)
+    fun apply(next: Appearance) {
+        if (tab == null) service.save(service.defaults.copy(appearance = next)) else tab.appearance = next
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var fonts by rememberSaveable { mutableStateOf(false) }
+    val themes = remember(query) {
+        val q = query.trim()
+        (if (q.isEmpty()) Tone.entries else Tone.entries.filter { it.title.contains(q, true) }).chunked(columns)
+    }
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
+        if (preview) item { Preview(current) }
+        item {
+            Group("Font") {
+                Control(
+                    { fonts = !fonts }, Modifier.fillMaxWidth(), label = "Font: ${current.face.title}",
+                    shape = RoundedCornerShape(0.dp), inset = 0.dp
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Preview(current)
-                        Group("Text") {
-                            Face.entries.forEachIndexed { index, face ->
-                                val checked = current.face == face
-                                Control(
-                                    { apply(current.copy(face = face)) },
-                                    Modifier.fillMaxWidth().semantics { selected = checked },
-                                    role = Role.RadioButton, shape = RoundedCornerShape(0.dp), inset = 0.dp
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            BasicText(face.title, style = Chrome.row)
-                                            BasicText(
-                                                "0O 1lI {} [] => ~/src", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                style = Chrome.cardCaption.copy(fontFamily = face.family())
-                                            )
-                                        }
-                                        Box(
-                                            Modifier.size(22.dp).border(2.dp, if (checked) Chrome.accent else Chrome.muted, CircleShape)
-                                                .padding(5.dp).background(if (checked) Chrome.accent else Color.Transparent, CircleShape)
-                                        )
-                                    }
-                                }
-                                if (index < Face.entries.lastIndex) {
-                                    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Chrome.raised))
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Column(Modifier.fillMaxWidth().background(Chrome.card, ChromeShape.card)) {
-                            GroupRow("Size") {
-                                Control(
-                                    { if (current.size > Appearance.MIN_SIZE) apply(current.copy(size = current.size - 1)) },
-                                    label = "Decrease size", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp
-                                ) { Box(Modifier.size(12.dp, 2.dp).background(Chrome.text)) }
-                                BasicText(
-                                    "${current.size}", Modifier.width(40.dp),
-                                    style = Chrome.row.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                )
-                                Control(
-                                    { if (current.size < Appearance.MAX_SIZE) apply(current.copy(size = current.size + 1)) },
-                                    label = "Increase size", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp
-                                ) { ControlIcon(Glyph.Add, Chrome.text, Modifier.size(18.dp)) }
-                            }
-                            GroupRow("Cursor", last = true) {
-                                Cursor.entries.forEach { shape ->
-                                    val active = current.cursor == shape
-                                    Segment(shape.title, active, { apply(current.copy(cursor = shape)) }) {
-                                        Box(Modifier.size(12.dp, 18.dp), contentAlignment = Alignment.BottomCenter) {
-                                            val width = if (shape == Cursor.Bar) 2.dp else 11.dp
-                                            val height = if (shape == Cursor.Underline) 2.dp else 17.dp
-                                            Box(Modifier.size(width, height).background(if (active) Chrome.accent else Chrome.muted))
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         BasicText(
-                            "Theme", Modifier.padding(top = 26.dp, bottom = 10.dp).semantics { heading() },
-                            style = Chrome.boldTitle
+                            current.face.title, Modifier.weight(1f), maxLines = 1,
+                            style = Chrome.row.copy(fontFamily = current.face.family())
                         )
-                        Themes(current.tone, columns) { apply(current.copy(tone = it)) }
+                        ControlIcon(if (fonts) Glyph.Up else Glyph.Down, Chrome.muted, Modifier.size(18.dp))
+                    }
+                }
+                if (fonts) Face.entries.forEach { face ->
+                    val checked = current.face == face
+                    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Chrome.raised))
+                    Control(
+                        { apply(current.copy(face = face)); fonts = false },
+                        Modifier.fillMaxWidth().semantics { selected = checked },
+                        role = Role.RadioButton, label = face.title, shape = RoundedCornerShape(0.dp), inset = 0.dp
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                BasicText(face.title, style = Chrome.row.copy(color = if (checked) Chrome.accent else Chrome.text))
+                                BasicText(
+                                    "0O 1lI {} [] => ~/src", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = Chrome.cardCaption.copy(fontFamily = face.family())
+                                )
+                            }
+                            if (checked) ControlIcon(Glyph.Check, Chrome.accent, Modifier.size(18.dp))
+                        }
                     }
                 }
             }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().background(Chrome.card, ChromeShape.card)) {
+                GroupRow("Size") {
+                    Control(
+                        { if (current.size > Appearance.MIN_SIZE) apply(current.copy(size = current.size - 1)) },
+                        label = "Decrease size", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp
+                    ) { Box(Modifier.size(12.dp, 2.dp).background(Chrome.text)) }
+                    BasicText(
+                        "${current.size}", Modifier.width(40.dp),
+                        style = Chrome.row.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    )
+                    Control(
+                        { if (current.size < Appearance.MAX_SIZE) apply(current.copy(size = current.size + 1)) },
+                        label = "Increase size", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp
+                    ) { ControlIcon(Glyph.Add, Chrome.text, Modifier.size(18.dp)) }
+                }
+                GroupRow("Cursor", last = true) {
+                    Cursor.entries.forEach { shape ->
+                        val active = current.cursor == shape
+                        Segment(shape.title, active, { apply(current.copy(cursor = shape)) }) {
+                            Box(Modifier.size(12.dp, 18.dp), contentAlignment = Alignment.BottomCenter) {
+                                val width = if (shape == Cursor.Bar) 2.dp else 11.dp
+                                val height = if (shape == Cursor.Underline) 2.dp else 17.dp
+                                Box(Modifier.size(width, height).background(if (active) Chrome.accent else Chrome.muted))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicText("Themes", Modifier.semantics { heading() }, style = Chrome.boldTitle)
+                Spacer(Modifier.width(8.dp))
+                BasicText("${Tone.entries.size}", style = Chrome.cardCaption)
+            }
+            ThemeSearch(query) { query = it }
+            Spacer(Modifier.height(10.dp))
+        }
+        items(themes, key = { row -> row.first().name }) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                row.forEach { tone ->
+                    ThemeCard(tone, tone == current.tone, Modifier.weight(1f)) { apply(current.copy(tone = tone)) }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (themes.isEmpty()) item {
+            BasicText("No theme named \"${query.trim()}\"", Modifier.padding(vertical = 16.dp), style = Chrome.cardCaption)
+        }
+    }
+}
+
+@Composable
+private fun ThemeSearch(value: String, change: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).background(Chrome.field, ChromeShape.chip).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ControlIcon(Glyph.Search, Chrome.muted, Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) BasicText("Search themes", style = Chrome.row.copy(color = Chrome.muted))
+            BasicTextField(
+                value, change, Modifier.fillMaxWidth(), singleLine = true,
+                textStyle = Chrome.row, cursorBrush = SolidColor(Chrome.accent)
+            )
+        }
+        if (value.isNotEmpty()) Control({ change("") }, label = "Clear search", inset = 0.dp, minSize = 36.dp) {
+            ControlIcon(Glyph.Close, Chrome.muted, Modifier.size(14.dp))
         }
     }
 }

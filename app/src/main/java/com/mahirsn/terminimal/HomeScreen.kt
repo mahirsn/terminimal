@@ -142,7 +142,8 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
 @Composable
 internal fun TopBar(
     service: ShellService, resume: (ShellService.Tab) -> Unit, start: (Distro?) -> Unit, browseLinux: () -> Unit,
-    home: (() -> Unit)? = null, style: ((ShellService.Tab) -> Unit)? = null
+    home: (() -> Unit)? = null, style: ((ShellService.Tab) -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf<ShellService.Tab?>(null) }
@@ -186,6 +187,7 @@ internal fun TopBar(
             }
         }
         Spacer(Modifier.weight(.001f))
+        actions()
     }
     closing?.takeIf { it in service.tabs }?.let { tab ->
         CloseDialog(tab.label, dismiss = { closing = null }) { closing = null; service.close(tab) }

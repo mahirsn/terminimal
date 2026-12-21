@@ -5,6 +5,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -28,7 +29,8 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
     var menu by remember { mutableStateOf<ShellService.Tab?>(null) }
     var editPanel by remember { mutableStateOf(false) }
     var newSession by remember { mutableStateOf(false) }
-    val appearance = service.defaults.appearance
+    val appearance = active.appearance ?: service.defaults.appearance
+    var side by rememberSaveable { mutableStateOf(false) }
     val keys = active.keys ?: service.defaults.keys
     val face = remember(appearance.face, context) { appearance.face.load(context) }
     val colors = LocalColors.current
@@ -64,10 +66,16 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                                 start = { distro -> if (distro == null) service.open() else service.open(distro) },
                                 browseLinux = onBack, home = onBack,
                                 style = { editPanel = false; menu = it }
-                            )
+                            ) {
+                                Control({ side = !side }, label = if (side) "Close appearance" else "Appearance",
+                                    fill = if (side) chrome.raised else Color.Transparent, shape = ChromeShape.chip, inset = 0.dp) {
+                                    ControlIcon(Glyph.Appearance, chrome.text, Modifier.size(20.dp))
+                                }
+                            }
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth().weight(1f)) {
                 AndroidView(
                     factory = { context ->
                         renderer.onModifiersChanged = { control, alternate ->
@@ -81,19 +89,31 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                             }
                         }
                         renderer.onZoom = { step ->
-                            val current = service.defaults.appearance
+                            val tab = service.active
+                            val current = tab?.appearance ?: service.defaults.appearance
                             val size = (current.size + step).coerceIn(Appearance.MIN_SIZE, Appearance.MAX_SIZE)
-                            if (size != current.size) service.save(service.defaults.copy(appearance = current.copy(size = size)))
+                            if (size != current.size) {
+                                if (tab?.appearance != null) tab.appearance = current.copy(size = size)
+                                else service.save(service.defaults.copy(appearance = current.copy(size = size)))
+                            }
                         }
                         renderer
                     },
-                    modifier = Modifier.fillMaxWidth().weight(1f).background(Color(appearance.tone.palette.background))
+                    modifier = Modifier.weight(1f).fillMaxHeight().background(Color(appearance.tone.palette.background))
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(
                             if (wide) WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     onRelease = { it.release() },
                     update = { it.bind(active.session, appearance.tone.palette, appearance.cursor, face, appearance.size) }
                 )
+                if (wide && side) {
+                    val own = remember(appearance.tone) { chromeFor(appearance.tone) }
+                    CompositionLocalProvider(LocalChrome provides own, LocalColors provides own.controls) {
+                        AppearancePanel(service, active, { side = false },
+                            Modifier.width(380.dp).fillMaxHeight().windowInsetsPadding(sides))
+                    }
+                }
+                }
                 val toggleKeyboard = { if (imeVisible) renderer.hideKeyboard() else renderer.showKeyboard() }
                 if (wide) {
                     val surface = Color(appearance.tone.palette.background)

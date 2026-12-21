@@ -7,7 +7,7 @@ import org.junit.Test
 
 class TerminalThemeTest {
     @Test fun allToneTransitionsPreserveContrast() {
-        val palettes = Tone.entries.map { resolveColors(Color(it.palette.cursor), Color(it.palette.background)) } +
+        val palettes = Tone.builtIn.map { resolveColors(Color(it.palette.cursor), Color(it.palette.background)) } +
             listOf(Color.Gray, Color.Red, Color.Green, Color.Blue).map { resolveColors(it) }
         for (from in palettes) for (to in palettes) for (step in 0..16) {
             val t = if (from.light != to.light) 0f else step / 16f

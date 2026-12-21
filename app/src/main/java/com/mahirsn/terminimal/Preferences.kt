@@ -27,7 +27,7 @@ internal data class Defaults(
         fun read(prefs: SharedPreferences): Defaults {
             return Defaults(
                 Appearance(
-                    Tone.entries.find { it.name == prefs.getString("tone", null) } ?: Tone.Night,
+                    Tone.find(prefs.getString("tone", null)) ?: Tone.Night,
                     Face.entries.find { it.name == prefs.getString("face", null) } ?: Face.System,
                     prefs.getInt("size", 14).coerceIn(Appearance.MIN_SIZE, Appearance.MAX_SIZE),
                     Cursor.entries.find { it.name == prefs.getString("cursor", null) } ?: Cursor.Bar

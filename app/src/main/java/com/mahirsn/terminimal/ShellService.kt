@@ -34,6 +34,7 @@ class ShellService : Service() {
         var label by mutableStateOf(label)
             internal set
         internal var keys by mutableStateOf<ShortcutProfile?>(null)
+        internal var appearance by mutableStateOf<Appearance?>(null)
         var failed by mutableStateOf(false)
             internal set
     }
@@ -240,6 +241,7 @@ class ShellService : Service() {
         while (openTabs.any { it.label == label() }) n++
         val tab = Tab(nextId++, label(), ShellSession(launch, ::exited), distro)
         tab.keys = source?.keys
+        tab.appearance = source?.appearance
         openTabs.add(tab)
         active = tab
         startService(Intent(this, ShellService::class.java))

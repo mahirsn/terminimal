@@ -22,7 +22,7 @@ class ProfilesTest {
     }
 
     @Test fun everyThemeProvidesCompleteReadableTerminalColors() {
-        for (tone in Tone.entries) {
+        for (tone in Tone.builtIn) {
             val p = tone.palette
             assertEquals(16, p.ansi.distinct().size)
             assertTrue(contrast(Color(p.foreground), Color(p.background)) >= 7f)
@@ -30,6 +30,17 @@ class ProfilesTest {
             assertTrue(contrast(Color(p.cursor), Color(p.background)) >= 3f)
             assertTrue(p.ansi.all { (it ushr 24) == 255 })
         }
+    }
+
+    @Test fun importedThemesLoadAndRoundTrip() {
+        assertTrue(Tone.imported.size > 1000)
+        assertEquals(Tone.entries.size, Tone.entries.map { it.name }.toSet().size)
+        for (tone in Tone.entries) assertSame(tone, Tone.find(tone.name))
+        val flexoki = Tone.entries.first { it.title == "Flexoki Dark" }
+        assertEquals(0xff100f0f.toInt(), flexoki.palette.background)
+        assertEquals(0xffd14d41.toInt(), flexoki.palette.ansi[1])
+        assertNull(Tone.parse("Broken|100f0f"))
+        assertNull(Tone.parse("Bad|zz0f0f" + "|100f0f".repeat(18)))
     }
 
     @Test fun editingGroupsKeepsTheRest() {

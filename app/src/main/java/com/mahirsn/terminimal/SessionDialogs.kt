@@ -157,7 +157,7 @@ internal fun SessionMenu(
             OptionRow("Close session", danger = true, icon = Glyph.Close, onClick = close)
         }
         Page.Rename -> Rename(tab, service, dismiss)
-        Page.Appearance -> AppearanceSheet(service, dismiss)
+        Page.Appearance -> AppearanceSheet(service, dismiss, tab)
         Page.Keys -> KeyEditor(tab, service, dismiss)
     }
 }
