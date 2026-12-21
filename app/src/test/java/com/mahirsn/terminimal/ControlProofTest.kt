@@ -233,7 +233,7 @@ class ControlProofTest {
         val tab = shell.active!!
         var showing by mutableStateOf(true)
         host.setContent {
-            if (showing) AppearanceSheet(shell) { showing = false }
+            if (showing) AppearanceSheet(shell, { showing = false })
         }
         settle()
         val view = ShadowDialog.getLatestDialog().window!!.decorView
@@ -248,6 +248,15 @@ class ControlProofTest {
         val prefs = host.getSharedPreferences("terminal", 0)
         prefs.edit().putString("controls", "Rose").apply()
         assertEquals(chosen, Defaults.read(prefs).appearance)
+        val own = Appearance(Tone.entries.first { it.title == "Flexoki Dark" }, Face.Hack, 12, Cursor.Underline)
+        tab.appearance = own
+        assertEquals(chosen, shell.defaults.appearance)
+        shell.duplicate(tab)
+        assertEquals(own, shell.active!!.appearance)
+        shell.open()
+        assertNull(shell.active!!.appearance)
+        assertEquals(own, appearanceOf(shell, tab))
+        assertEquals(chosen, appearanceOf(shell, shell.active))
         val changed = Defaults(Appearance(Tone.Amber), ShortcutProfile(visible = false))
         shell.save(changed)
         assertEquals(changed, Defaults.read(prefs))
