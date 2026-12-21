@@ -59,8 +59,8 @@ class UpdateProofTest {
         )
         updater.prompt = true
         host.setContent {
-            CompositionLocalProvider(LocalChrome provides chromeFor(Tone.Night)) {
-                CompositionLocalProvider(LocalColors provides chromeFor(Tone.Night).controls) {
+            CompositionLocalProvider(LocalChrome provides homeChrome) {
+                CompositionLocalProvider(LocalColors provides homeChrome.controls) {
                     UpdateDialog(updater) {}
                 }
             }

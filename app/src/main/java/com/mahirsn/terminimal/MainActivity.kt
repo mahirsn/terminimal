@@ -69,22 +69,21 @@ class MainActivity : ComponentActivity() {
             var terminal by rememberSaveable { mutableStateOf(false) }
             val appearance = service.defaults.appearance
             val colors = controlColors(appearance.tone)
-            val chrome = remember(appearance.tone) { chromeFor(appearance.tone) }
             val session = tab?.takeIf { terminal }?.let { it.appearance ?: appearance }
-            SystemBars(session?.let { sessionChrome(it.tone).light } ?: chrome.light)
-            CompositionLocalProvider(LocalColors provides colors, LocalChrome provides chrome, LocalUpdater provides updater) {
+            SystemBars(session?.let { sessionChrome(it.tone).light } ?: false)
+            CompositionLocalProvider(LocalColors provides colors, LocalChrome provides homeChrome, LocalUpdater provides updater) {
                 Crossfade(terminal && tab != null, label = "Destination", animationSpec = tween(Metrics.transitionMs)) { inTerminal ->
                     if (inTerminal && tab != null) {
                         BackHandler { terminal = false }
                         TerminalScreen(service, tab, onBack = { terminal = false })
                     } else {
                         BackHandler { moveTaskToBack(true) }
-                        CompositionLocalProvider(LocalColors provides chrome.controls) {
+                        CompositionLocalProvider(LocalColors provides homeChrome.controls) {
                             HomeScreen(service) { terminal = true }
                         }
                     }
                 }
-                CompositionLocalProvider(LocalColors provides chrome.controls) {
+                CompositionLocalProvider(LocalColors provides homeChrome.controls) {
                     UpdateDialog(updater) { scope.launch { updater.start() } }
                     SetupDialog(service)
                 }

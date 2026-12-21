@@ -12,6 +12,8 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -87,6 +89,8 @@ private val brands = mapOf(
     "archlinux" to 0xff1793d1, "kali" to 0xff367bf0, "opensuse" to 0xff5a9a1e,
 )
 
+private val androidBrand = Color(0xff00784e)
+
 private fun brand(image: String, fallback: Color): Color {
     val name = image.substringAfterLast('/').substringBefore(':')
     return brands.entries.firstOrNull { name.startsWith(it.key) || image.contains(it.key) }
@@ -150,20 +154,20 @@ internal fun TopBar(
     Row(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
+            .padding(start = 15.dp, end = 15.dp, bottom = 5.dp).height(40.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             val brand: @Composable () -> Unit = {
                 Row(
-                    Modifier.height(30.dp).background(if (home == null) Chrome.raised else Chrome.card, ChromeShape.chip).padding(horizontal = 8.dp),
+                    Modifier.height(30.dp).background(if (home == null) Chrome.raised else Chrome.card, ChromeShape.chip).padding(start = 6.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BrandMark(22.dp)
+                    BrandMark(20.dp)
                     Spacer(Modifier.width(8.dp))
                     BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp, color = if (home == null) Chrome.text else Chrome.muted))
                 }
@@ -172,7 +176,7 @@ internal fun TopBar(
             else Control(home, label = "Home", inset = 0.dp, minSize = 30.dp, shape = ChromeShape.chip) { brand() }
             Row(
                 Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 service.tabs.forEach { tab ->
                     val current = tab === service.active && home != null
@@ -180,8 +184,8 @@ internal fun TopBar(
                 }
             }
             Box {
-                Control({ menu = true }, label = "New connection", inset = 0.dp) {
-                    ControlIcon(Glyph.Add, Chrome.text, Modifier.size(22.dp))
+                Control({ menu = true }, label = "New connection", inset = 0.dp, minSize = 40.dp) {
+                    ControlIcon(Glyph.Add, Chrome.text, Modifier.size(20.dp))
                 }
                 if (menu) {
                     Menu(Alignment.TopStart, DpOffset(0.dp, 44.dp), { menu = false },
@@ -208,8 +212,13 @@ private fun SessionChip(tab: ShellService.Tab, current: Boolean, open: () -> Uni
         val tint = if (tab.failed) Chrome.danger else if (current) Chrome.text else Chrome.muted
         Control(open, Modifier.height(30.dp).semantics { selected = current }, role = Role.Tab, label = "Open ${tab.label}",
             inset = 0.dp, minSize = 30.dp, onLongClick = style) {
-            Row(Modifier.padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                ControlIcon(tab.distro?.let { distroGlyph(it.image) } ?: Glyph.Android, tint, Modifier.size(14.dp))
+            Row(Modifier.padding(start = if (current) 9.dp else 5.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val glyph = tab.distro?.let { distroGlyph(it.image) } ?: Glyph.Android
+                if (current) ControlIcon(glyph, tint, Modifier.size(15.dp))
+                else Box(
+                    Modifier.size(20.dp).background(tab.distro?.let { brand(it.image, Chrome.accent) } ?: androidBrand, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center
+                ) { ControlIcon(glyph, Color.White, Modifier.size(13.dp)) }
                 Spacer(Modifier.width(8.dp))
                 BasicText(tab.label, Modifier.widthIn(max = 160.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Chrome.row.copy(fontSize = 15.sp, color = tint))
@@ -224,7 +233,7 @@ private fun SessionChip(tab: ShellService.Tab, current: Boolean, open: () -> Uni
 @Composable
 private fun Rail(current: Section, select: (Section) -> Unit) {
     Column(
-        Modifier.width(84.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 20.dp),
+        Modifier.width(80.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 23.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -249,10 +258,10 @@ private fun NavItem(section: Section, active: Boolean, modifier: Modifier, onCli
     Control(onClick, modifier.semantics { selected = active }, role = Role.Tab, label = section.title, inset = 0.dp) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(52.dp, 32.dp).background(if (active) Chrome.selected else Color.Transparent, CircleShape),
+                Modifier.size(52.dp, 33.dp).background(if (active) Chrome.selected else Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                ControlIcon(section.glyph, if (active) Chrome.text else Chrome.muted, Modifier.size(20.dp))
+                ControlIcon(section.glyph, if (active) Chrome.text else Chrome.muted, Modifier.size(19.dp))
             }
             Spacer(Modifier.height(6.dp))
             BasicText(section.title, style = Chrome.nav.copy(
@@ -316,7 +325,7 @@ private fun Field(
     leading: Glyph? = Glyph.Search, mono: Boolean = false, action: String? = null,
     focus: FocusRequester? = null, onAction: () -> Unit = {}
 ) {
-    val style = Chrome.row.copy(fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif)
+    val style = Chrome.row.copy(fontFamily = if (mono) FontFamily.Monospace else Type.family)
     Row(
         modifier.heightIn(min = 48.dp).background(Chrome.field, CircleShape).padding(start = 20.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -349,14 +358,14 @@ private fun Field(
 @Composable
 private fun Tile(color: Color, glyph: Glyph, size: Dp = 40.dp, ink: Color = Color.White) {
     Box(Modifier.size(size).background(color, ChromeShape.tile), contentAlignment = Alignment.Center) {
-        ControlIcon(glyph, ink, Modifier.size(size * .5f))
+        ControlIcon(glyph, ink, Modifier.size(size * .54f))
     }
 }
 
 @Composable
 private fun TargetTile(target: Target, size: Dp = 40.dp) {
     val distro = target.distro
-    if (distro == null) Tile(Chrome.raised, Glyph.Android, size = size, ink = Chrome.text)
+    if (distro == null) Tile(androidBrand, Glyph.Android, size = size)
     else Tile(brand(distro.image, Chrome.accent), distroGlyph(distro.image), size = size)
 }
 
@@ -374,10 +383,10 @@ private fun HostCard(
     trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)?
 ) {
     val body: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 11.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             tile()
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Chrome.cardTitle)
                 Spacer(Modifier.height(3.dp))
@@ -397,10 +406,10 @@ private fun HostCard(
 @Composable
 private fun <T> Grid(items: List<T>, item: @Composable (T, Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = ((maxWidth + 12.dp) / (300.dp + 12.dp)).toInt().coerceIn(1, 3)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val columns = ((maxWidth + 10.dp) / (290.dp + 10.dp)).toInt().coerceIn(1, 3)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { item(it, Modifier.weight(1f)) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -411,7 +420,7 @@ private fun <T> Grid(items: List<T>, item: @Composable (T, Modifier) -> Unit) {
 
 @Composable
 private fun GroupTitle(title: String) {
-    BasicText(title, Modifier.padding(start = 2.dp, top = 20.dp, bottom = 14.dp).semantics { heading() }, style = Chrome.groupTitle)
+    BasicText(title, Modifier.padding(top = 26.dp, bottom = 13.dp).semantics { heading() }, style = Chrome.groupTitle)
 }
 
 @Composable
@@ -462,7 +471,7 @@ private fun Scroll(padding: PaddingValues, content: @Composable ColumnScope.() -
 }
 
 private fun pagePadding(wide: Boolean) =
-    if (wide) PaddingValues(start = 14.dp, end = 22.dp, top = 18.dp, bottom = 96.dp)
+    if (wide) PaddingValues(start = 10.dp, end = 10.dp, top = 23.dp, bottom = 96.dp)
     else PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 96.dp)
 
 @Composable
@@ -539,7 +548,7 @@ private fun HostsPage(
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = if (wide) 28.dp else 20.dp, bottom = 20.dp)) {
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
             Fab(listOf(
                 MenuItem("New local terminal", Glyph.Android) { start(null) },
                 MenuItem("Install a Linux distribution", Glyph.Download, action = browseLinux),
@@ -690,8 +699,8 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
     val repo = "https://github.com/mahirsn/terminimal"
     Column(Modifier.fillMaxSize()) {
         if (!wide) TitleBar("Settings")
-        Scroll(if (wide) PaddingValues(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 32.dp) else PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+        Scroll(PaddingValues(top = if (wide) 14.dp else 0.dp, bottom = 32.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 SettingsGroup("Terminal", buildList {
                     add { SettingLink("Appearance", "${current.tone.title} · ${current.face.title} ${current.size}", appearance) }
                     val profile = service.defaults.keys
@@ -708,6 +717,7 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                         }
                     }
                 })
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(1.dp).background(Chrome.raised))
                 SettingsGroup("About", buildList {
                     if (updater != null) add {
                         SettingLink("Updates", updateValue(updater)) {
@@ -731,27 +741,31 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
     }
 }
 
+private val settingInset = 24.dp
+
 @Composable
 private fun SettingsGroup(title: String, rows: List<@Composable () -> Unit>) {
     BasicText(
-        title, Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
-        style = Chrome.cardCaption.copy(fontWeight = FontWeight.Bold)
+        title, Modifier.padding(start = settingInset, top = 25.dp, bottom = 11.dp).semantics { heading() },
+        style = Chrome.boldTitle
     )
-    Column(Modifier.fillMaxWidth().clip(ChromeShape.card).background(Chrome.card)) {
-        rows.forEachIndexed { index, row ->
-            if (index > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Chrome.raised))
-            row()
-        }
+    rows.forEach { it() }
+}
+
+@Composable
+private fun SettingText(title: String, value: String?, modifier: Modifier) {
+    Column(modifier) {
+        BasicText(title, style = Chrome.row)
+        if (value != null) BasicText(value, Modifier.padding(top = 1.dp), style = Chrome.cardCaption)
     }
 }
 
 @Composable
 private fun SettingLink(title: String, value: String? = null, onClick: () -> Unit) {
     Control(onClick, Modifier.fillMaxWidth(), label = title, inset = 0.dp, shape = RoundedCornerShape(0.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(title, Modifier.weight(1f), style = Chrome.row)
-            if (value != null) BasicText(value, Modifier.padding(start = 12.dp), style = Chrome.cardCaption, maxLines = 1)
-            ControlIcon(Glyph.Forward, Chrome.muted, Modifier.padding(start = 8.dp).size(18.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(start = settingInset, end = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingText(title, value, Modifier.weight(1f))
+            ControlIcon(Glyph.Forward, Chrome.muted, Modifier.padding(start = 12.dp).size(20.dp))
         }
     }
 }
@@ -762,16 +776,12 @@ private fun SettingSwitch(title: String, checked: Boolean, note: String? = null,
         toggle, Modifier.fillMaxWidth().semantics { toggleableState = ToggleableState(checked) },
         label = title, role = Role.Switch, inset = 0.dp, shape = RoundedCornerShape(0.dp)
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                BasicText(title, style = Chrome.row)
-                if (note != null) BasicText(note, style = Chrome.cardCaption)
-            }
-            Box(
-                Modifier.padding(start = 12.dp).size(44.dp, 26.dp).background(if (checked) Chrome.accent else Chrome.raised, CircleShape).padding(3.dp),
-                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
-            ) {
-                Box(Modifier.size(20.dp).background(if (checked) Chrome.onAccent else Chrome.muted, CircleShape))
+        Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(start = settingInset, end = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            SettingText(title, note, Modifier.weight(1f))
+            val fill by animateColorAsState(if (checked) Chrome.accent else Chrome.raised, tween(Metrics.transitionMs), label = "Switch")
+            val shift by animateDpAsState(if (checked) 18.dp else 0.dp, tween(Metrics.transitionMs), label = "Thumb")
+            Box(Modifier.padding(start = 12.dp).size(44.dp, 26.dp).background(fill, CircleShape).padding(3.dp)) {
+                Box(Modifier.offset(x = shift).size(20.dp).background(if (checked) Chrome.onAccent else Chrome.muted, CircleShape))
             }
         }
     }

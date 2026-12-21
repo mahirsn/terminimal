@@ -68,14 +68,14 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                                 style = { editPanel = false; menu = it }
                             ) {
                                 Control({ side = !side }, label = if (side) "Close appearance" else "Appearance",
-                                    fill = if (side) chrome.raised else Color.Transparent, shape = ChromeShape.chip, inset = 0.dp) {
+                                    fill = if (side) chrome.raised else Color.Transparent, shape = ChromeShape.chip, inset = 5.dp, minSize = 40.dp) {
                                     ControlIcon(Glyph.Appearance, chrome.text, Modifier.size(20.dp))
                                 }
                             }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().weight(1f)) {
+                Row(Modifier.fillMaxWidth().weight(1f).background(Color(appearance.tone.palette.background))) {
                 AndroidView(
                     factory = { context ->
                         renderer.onModifiersChanged = { control, alternate ->
@@ -108,8 +108,7 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                 )
                 if (wide && side) {
                     CompositionLocalProvider(LocalColors provides chrome.controls) {
-                        AppearancePanel(service, active, { side = false },
-                            Modifier.width(380.dp).fillMaxHeight().windowInsetsPadding(sides))
+                        AppearancePanel(service, active, Modifier.windowInsetsPadding(sides).padding(end = 10.dp, bottom = 10.dp).width(290.dp).fillMaxHeight())
                     }
                 }
                 }

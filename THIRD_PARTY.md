@@ -1,11 +1,12 @@
 # Font and icon provenance
 
-The Android terminal uses the platform monospace font or one of these unmodified font files, with Symbols Nerd Font Mono as the fallback for icon glyphs. The controls use Android's system sans serif. System fonts are accessed through the platform and are not redistributed.
+The Android terminal uses the platform monospace font or one of these unmodified font files, with Symbols Nerd Font Mono as the fallback for icon glyphs. The controls use Figtree. System fonts are accessed through the platform and are not redistributed.
 
 | Face | Source and Git blob | License bundled in the APK |
 |---|---|---|
 | JetBrains Mono | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) · `aa310be8b717fe3774f9444dd89d5f4101cc6d10` | [SIL OFL 1.1](app/src/main/assets/licenses/JetBrainsMono.txt) |
 | IBM Plex Mono Regular | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) · `0c9770d5183ba60dc4350d3e011b782a320761ae` | [SIL OFL 1.1](app/src/main/assets/licenses/IBMPlexMono.txt) |
+| Figtree (interface) | [Google Fonts](https://github.com/google/fonts/tree/ba5b6e57f9/ofl/figtree) · `579e2ab5f30beb21cd0b618dd0796b0fce0eff8e` | [SIL OFL 1.1](app/src/main/assets/licenses/Figtree.txt) |
 | Cascadia Code | [Google Fonts](https://github.com/google/fonts/tree/ba5b6e57f9/ofl/cascadiacode) · `b222dbdcbbd81baaeef2b40d6ddb4181ddbc535f` | [SIL OFL 1.1](app/src/main/assets/licenses/CascadiaCode.txt) |
 | DejaVu Sans Mono | [DejaVu 2.37](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37) · `f5786022f18216b4c59c6fb0c634b52c8b6e7990` | [Bitstream Vera and public domain](app/src/main/assets/licenses/DejaVu.txt) |
 | Fira Code | [Google Fonts](https://github.com/google/fonts/tree/ba5b6e57f9/ofl/firacode) · `83f2b3875f734f135154f18bb4f13d4075186927` | [SIL OFL 1.1](app/src/main/assets/licenses/FiraCode.txt) |
@@ -21,7 +22,7 @@ The Android terminal uses the platform monospace font or one of these unmodified
 | Meslo LG M Regular | [Meslo-Font v1.2.1](https://github.com/andreberg/Meslo-Font/tree/master/dist/v1.2.1) · `33fcddaad170571ebfe4bc499e74b543faebd466` | [Apache-2.0](app/src/main/assets/licenses/Meslo.txt) |
 | Symbols Nerd Font Mono | [Nerd Fonts v3.5.1](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1) `NerdFontsSymbolsOnly.zip` · `3b5a184756f6bc44fe77e7c884ec9fda24084505` | [MIT](app/src/main/assets/licenses/NerdFontsSymbols.txt); bundled glyph sets keep their [own licenses](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/license-audit.md) |
 
-Variable fonts are used at their default instance. The binaries and their accompanying licenses were checked with `git hash-object` against the upstream blob IDs. Preserve the licenses with distributions. The launcher mark, notification and control glyphs are project-drawn vectors. No reference artwork or branded asset is required.
+Variable terminal fonts are used at their default instance; Figtree is used at weights 400 to 700. The binaries and their accompanying licenses were checked with `git hash-object` against the upstream blob IDs. Preserve the licenses with distributions. The launcher mark, notification and control glyphs are project-drawn vectors. No reference artwork or branded asset is required.
 
 ## Terminal themes
 
