@@ -20,7 +20,8 @@ internal object Opener {
                 launch(context, Intent(Intent.ACTION_VIEW, Uri.parse(target)))
             } else {
                 val path = if (target.startsWith("file://", true)) Uri.parse(target).path.orEmpty() else target
-                val file = resolve(path, cwds(pid), home, rootfs)
+                val dirs = if (rootfs == null) cwds(pid).map { it.path } else guestCwds(pid, rootfs) + GUEST_HOME
+                val file = resolve(path, dirs, home, rootfs)
                 when {
                     file == null -> "No file named $path"
                     file.isDirectory -> "${file.name} is a folder"
@@ -53,15 +54,19 @@ internal object Opener {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
     }
 
-    fun resolve(path: String, cwds: List<File>, home: File, rootfs: File?): File? {
-        val guestHome = if (rootfs != null) "/root" else home.path
+    const val GUEST_HOME = "/root"
+    const val CWD_PREFIX = ".terminimal-cwd-"
+    const val REPORT_CWD = "PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/$CWD_PREFIX\$\$ 2>/dev/null"
+
+    fun resolve(path: String, cwds: List<String>, home: File, rootfs: File?): File? {
+        val guestHome = if (rootfs != null) GUEST_HOME else home.path
         val expanded = when {
             path == "~" -> guestHome
             path.startsWith("~/") -> guestHome + path.substring(1)
             else -> path
         }
         val candidates = if (expanded.startsWith("/")) listOf(host(expanded, rootfs))
-            else cwds.map { File(it, expanded) }
+            else cwds.map { host(it.trimEnd('/') + "/" + expanded, rootfs) }
         return candidates.firstOrNull { it.exists() }
     }
 
@@ -76,7 +81,14 @@ internal object Opener {
         }
     }
 
-    private fun cwds(pid: Int): List<File> {
+    fun guestCwds(pid: Int, rootfs: File): List<String> = chain(pid).mapNotNull { id ->
+        runCatching { File(rootfs, "tmp/$CWD_PREFIX$id").readText().trim() }.getOrNull()?.takeIf { it.startsWith("/") }
+    }
+
+    private fun cwds(pid: Int): List<File> =
+        chain(pid).mapNotNull { runCatching { File("/proc/$it/cwd").canonicalFile }.getOrNull() }
+
+    private fun chain(pid: Int): List<Int> {
         if (pid <= 0) return emptyList()
         val children = HashMap<Int, MutableList<Int>>()
         File("/proc").listFiles().orEmpty().forEach { dir ->
@@ -91,6 +103,6 @@ internal object Opener {
             chain += current
             current = children[current]?.maxOrNull() ?: break
         }
-        return chain.asReversed().mapNotNull { runCatching { File("/proc/$it/cwd").canonicalFile }.getOrNull() }
+        return chain.asReversed()
     }
 }

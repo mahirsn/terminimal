@@ -143,7 +143,8 @@ class DistroStore(private val context: Context) {
             ?: "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         val guestEnv = listOf(
             "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=xterm-256color",
-            "LANG=C.UTF-8", "TMPDIR=/tmp", "COLORTERM=truecolor", path
+            "LANG=C.UTF-8", "TMPDIR=/tmp", "COLORTERM=truecolor", path,
+            com.mahirsn.terminimal.Opener.REPORT_CWD
         ) + distro.env.filter { e ->
             val key = e.substringBefore('=')
             key !in setOf("PATH", "HOME", "TERM", "SHELL", "USER", "HOSTNAME")

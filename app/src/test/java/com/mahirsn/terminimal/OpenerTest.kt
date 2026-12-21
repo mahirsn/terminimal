@@ -18,9 +18,9 @@ class OpenerTest {
         val deep = temp.newFolder("home", "project")
         File(deep, "a.zip").writeText("zip")
         File(home, "a.zip").writeText("other")
-        assertEquals(File(deep, "a.zip"), Opener.resolve("a.zip", listOf(deep, home), home, null))
-        assertEquals(File(home, "a.zip"), Opener.resolve("~/a.zip", listOf(deep), home, null))
-        assertNull(Opener.resolve("missing.png", listOf(deep, home), home, null))
+        assertEquals(File(deep, "a.zip"), Opener.resolve("a.zip", listOf(deep.path, home.path), home, null))
+        assertEquals(File(home, "a.zip"), Opener.resolve("~/a.zip", listOf(deep.path), home, null))
+        assertNull(Opener.resolve("missing.png", listOf(deep.path, home.path), home, null))
     }
 
     @Test
@@ -32,6 +32,16 @@ class OpenerTest {
         val home = temp.newFolder("home")
         assertEquals(File(rootfs, "root/cat.png").canonicalFile, Opener.resolve("~/cat.png", emptyList(), home, rootfs)?.canonicalFile)
         assertEquals(File(rootfs, "root/cat.png").canonicalFile, Opener.resolve("/root/cat.png", emptyList(), home, rootfs)?.canonicalFile)
+        assertEquals(File(rootfs, "root/cat.png").canonicalFile, Opener.resolve("cat.png", listOf("/srv", "/root"), home, rootfs)?.canonicalFile)
+    }
+
+    @Test
+    fun guestShellsReportTheirWorkingDirectory() {
+        val rootfs = temp.newFolder("guest")
+        File(rootfs, "tmp").mkdirs()
+        File(rootfs, "tmp/${Opener.CWD_PREFIX}${ProcessHandle.current().pid()}").writeText("/srv/data\n")
+        assertEquals(listOf("/srv/data"), Opener.guestCwds(ProcessHandle.current().pid().toInt(), rootfs))
+        assertEquals("PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/.terminimal-cwd-\$\$ 2>/dev/null", Opener.REPORT_CWD)
     }
 
     @Test
