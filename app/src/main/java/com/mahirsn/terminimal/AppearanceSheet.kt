@@ -126,6 +126,39 @@ private fun ThemeCard(tone: Tone, checked: Boolean, modifier: Modifier, select: 
 }
 
 @Composable
+private fun ThemeRow(tone: Tone, checked: Boolean, modifier: Modifier, select: () -> Unit) {
+    val p = tone.palette
+    Control(
+        select, modifier.semantics { selected = checked }, role = Role.RadioButton, label = tone.title,
+        shape = ChromeShape.card, inset = 0.dp, fill = if (checked) Chrome.card else Color.Transparent
+    ) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.size(72.dp, 48.dp).background(Color(p.background), ChromeShape.tile)
+                    .border(1.dp, Chrome.raised, ChromeShape.tile).padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Color(p.foreground), CircleShape))
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.weight(1f).height(4.dp).background(Color(p.ansi[4]), CircleShape))
+                    Box(Modifier.weight(1f).height(4.dp).background(Color(p.ansi[5]), CircleShape))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(12.dp).height(4.dp).background(Color(p.ansi[2]), CircleShape))
+                    Box(Modifier.weight(1f).height(4.dp).background(Color(p.foreground), CircleShape))
+                    Box(Modifier.size(3.dp, 8.dp).background(Color(p.cursor)))
+                }
+            }
+            BasicText(
+                tone.title, Modifier.weight(1f).padding(start = 16.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Chrome.row.copy(color = if (checked) Chrome.text else Chrome.muted)
+            )
+            if (checked) ControlIcon(Glyph.Check, Chrome.accent, Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
 private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     BasicText(
         title, Modifier.padding(top = 26.dp, bottom = 10.dp).semantics { heading() },
@@ -183,7 +216,7 @@ internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit, tab: Sh
 internal fun AppearancePanel(service: ShellService, tab: ShellService.Tab, close: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.background(Chrome.panel)) {
         AppearanceHeader(service, tab, Glyph.Close, "Close appearance", close)
-        AppearanceEditor(service, tab, 2, Modifier.fillMaxWidth().weight(1f), preview = false)
+        AppearanceEditor(service, tab, 1, Modifier.fillMaxWidth().weight(1f), preview = false)
     }
 }
 
@@ -317,7 +350,8 @@ private fun AppearanceEditor(service: ShellService, tab: ShellService.Tab?, colu
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 row.forEach { tone ->
-                    ThemeCard(tone, tone == current.tone, Modifier.weight(1f)) { apply(current.copy(tone = tone)) }
+                    if (columns == 1) ThemeRow(tone, tone == current.tone, Modifier.weight(1f)) { apply(current.copy(tone = tone)) }
+                    else ThemeCard(tone, tone == current.tone, Modifier.weight(1f)) { apply(current.copy(tone = tone)) }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }

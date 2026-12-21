@@ -151,42 +151,47 @@ internal fun TopBar(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val brand: @Composable () -> Unit = {
-            Row(
-                Modifier.height(30.dp).background(if (home == null) Chrome.raised else Chrome.card, ChromeShape.chip).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BrandMark(22.dp)
-                Spacer(Modifier.width(8.dp))
-                BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp, color = if (home == null) Chrome.text else Chrome.muted))
-            }
-        }
-        if (home == null) brand()
-        else Control(home, label = "Home", inset = 0.dp, minSize = 30.dp, shape = ChromeShape.chip) { brand() }
         Row(
-            Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            service.tabs.forEach { tab ->
-                val current = tab === service.active && home != null
-                key(tab.id) { SessionChip(tab, current, { resume(tab) }, style?.let { { it(tab) } }) { closing = tab } }
+            val brand: @Composable () -> Unit = {
+                Row(
+                    Modifier.height(30.dp).background(if (home == null) Chrome.raised else Chrome.card, ChromeShape.chip).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BrandMark(22.dp)
+                    Spacer(Modifier.width(8.dp))
+                    BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp, color = if (home == null) Chrome.text else Chrome.muted))
+                }
             }
+            if (home == null) brand()
+            else Control(home, label = "Home", inset = 0.dp, minSize = 30.dp, shape = ChromeShape.chip) { brand() }
+            Row(
+                Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                service.tabs.forEach { tab ->
+                    val current = tab === service.active && home != null
+                    key(tab.id) { SessionChip(tab, current, { resume(tab) }, style?.let { { it(tab) } }) { closing = tab } }
+                }
+            }
+            Box {
+                Control({ menu = true }, label = "New connection", inset = 0.dp) {
+                    ControlIcon(Glyph.Add, Chrome.text, Modifier.size(22.dp))
+                }
+                if (menu) {
+                    Menu(Alignment.TopStart, DpOffset(0.dp, 44.dp), { menu = false },
+                        listOf(MenuItem("New local terminal", Glyph.Android) { start(null) }) +
+                            service.distros.map { MenuItem("New ${it.name} terminal", distroGlyph(it.image)) { start(it) } } +
+                            MenuItem("Install a Linux distribution", Glyph.Download, action = browseLinux))
+                }
+            }
+            Spacer(Modifier.weight(.001f))
         }
-        Box {
-            Control({ menu = true }, label = "New connection", inset = 0.dp) {
-                ControlIcon(Glyph.Add, Chrome.text, Modifier.size(22.dp))
-            }
-            if (menu) {
-                Menu(Alignment.TopStart, DpOffset(0.dp, 44.dp), { menu = false },
-                    listOf(MenuItem("New local terminal", Glyph.Android) { start(null) }) +
-                        service.distros.map { MenuItem("New ${it.name} terminal", distroGlyph(it.image)) { start(it) } } +
-                        MenuItem("Install a Linux distribution", Glyph.Download, action = browseLinux))
-            }
-        }
-        Spacer(Modifier.weight(.001f))
         actions()
     }
     closing?.takeIf { it in service.tabs }?.let { tab ->

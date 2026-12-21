@@ -33,7 +33,7 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
     var side by rememberSaveable { mutableStateOf(false) }
     val keys = active.keys ?: service.defaults.keys
     val face = remember(appearance.face, context) { appearance.face.load(context) }
-    val colors = LocalColors.current
+    val colors = controlColors(appearance.tone)
     val imeVisible = WindowInsets.isImeVisible
     var expanded by remember { mutableStateOf(false) }
     val panel = expanded && keys.visible
