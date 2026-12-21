@@ -181,7 +181,7 @@ internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit) {
                     Control(dismiss, label = "Back") {
                         ControlIcon(Glyph.Back, Chrome.text, Modifier.size(26.dp))
                     }
-                    BasicText("Font & colours", Modifier.padding(start = 6.dp), style = Chrome.screenTitle.copy(fontSize = 20.sp))
+                    BasicText("Appearance", Modifier.padding(start = 6.dp), style = Chrome.screenTitle.copy(fontSize = 20.sp))
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
                     val columns = when {

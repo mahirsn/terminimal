@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -664,78 +669,98 @@ private fun InstallCard(state: ShellService.Install, open: (Distro) -> Unit, dis
 @Composable
 private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () -> Unit, keys: () -> Unit) {
     val current = service.defaults.appearance
+    val links = LocalUriHandler.current
+    val activity = LocalContext.current as? Activity
+    val updater = LocalUpdater.current
+    val scope = rememberCoroutineScope()
+    val repo = "https://github.com/mahirsn/terminimal"
     Column(Modifier.fillMaxSize()) {
         if (!wide) TitleBar("Settings")
-        Scroll(if (wide) PaddingValues(start = 6.dp, top = 22.dp, bottom = 24.dp) else PaddingValues(bottom = 24.dp)) {
-            SettingsSection("Terminal") {
-                SettingRow("Font & colours", "${current.tone.title} · ${current.face.title} ${current.size} · ${current.cursor.title} cursor", appearance)
-                val groups = service.defaults.keys.groups.size
-                SettingRow("Shortcut keys", "$groups groups · " + if (service.defaults.keys.visible) "shown" else "hidden", keys)
-                val notify = service.defaults.notify
-                SettingRow(
-                    "Session notification",
-                    if (notify) "On · keeps sessions running in the background" else "Off · Android may stop sessions in the background"
-                ) { service.save(service.defaults.copy(notify = !notify)) }
-                val activity = LocalContext.current as? Activity
-                SettingRow(
-                    "Storage access",
-                    when {
-                        !service.storageGranted -> "Off · tap to let shells use shared storage"
-                        service.storageNote != null -> service.storageNote!!
-                        service.storageLinked -> "On · ~/storage links to shared storage"
-                        else -> "On · tap to create ~/storage"
+        Scroll(if (wide) PaddingValues(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 32.dp) else PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                SettingsGroup("Terminal", buildList {
+                    add { SettingLink("Appearance", "${current.tone.title} · ${current.face.title} ${current.size}", appearance) }
+                    val profile = service.defaults.keys
+                    add { SettingLink("Shortcut keys", if (profile.visible) "${profile.groups.size} groups" else "Hidden", keys) }
+                    val notify = service.defaults.notify
+                    add { SettingSwitch("Keep sessions running", notify) { service.save(service.defaults.copy(notify = !notify)) } }
+                    add {
+                        SettingSwitch("Shared storage", service.storageGranted, service.storageNote) {
+                            when {
+                                !service.storageGranted -> { service.requestStorageLinks(); activity?.let(Storage::request) }
+                                !service.storageLinked -> service.requestStorageLinks()
+                                else -> activity?.let(Storage::request)
+                            }
+                        }
                     }
-                ) {
-                    when {
-                        !service.storageGranted -> { service.requestStorageLinks(); activity?.let(Storage::request) }
-                        !service.storageLinked -> service.requestStorageLinks()
-                        else -> activity?.let(Storage::request)
+                })
+                SettingsGroup("About", buildList {
+                    if (updater != null) add {
+                        SettingLink("Updates", updateValue(updater)) {
+                            if (updater.state is UpdateState.Available) updater.prompt = true
+                            else scope.launch { updater.start() }
+                        }
                     }
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Chrome.bar))
-            SettingsSection("About") {
-                val links = LocalUriHandler.current
-                val repo = "https://github.com/mahirsn/terminimal"
-                SettingRow("Terminimal", "Free and open source. No ads, no subscriptions, no account.") { links.openUri(repo) }
-                LocalUpdater.current?.let { updater ->
-                    val scope = rememberCoroutineScope()
-                    SettingRow("Updates", updateDetail(updater)) {
-                        if (updater.state is UpdateState.Available) updater.prompt = true
-                        else scope.launch { updater.start() }
-                    }
-                }
-                SettingRow("Support Terminimal", "Sponsor the project on GitHub") { links.openUri("https://github.com/sponsors/mahirsn") }
-                SettingRow("Release notes", "Changes in every version") { links.openUri("$repo/releases") }
-                SettingRow("Report a problem", "Open an issue on GitHub") { links.openUri("$repo/issues/new") }
-                SettingRow("Licenses", "Termux packages, PRoot and other components") { links.openUri("$repo/blob/main/THIRD_PARTY.md") }
+                    add { SettingLink("Source code", "GitHub") { links.openUri(repo) } }
+                    add { SettingLink("Release notes") { links.openUri("$repo/releases") } }
+                    add { SettingLink("Report a problem") { links.openUri("$repo/issues/new") } }
+                    add { SettingLink("Sponsor") { links.openUri("https://github.com/sponsors/mahirsn") } }
+                    add { SettingLink("Licenses") { links.openUri("$repo/blob/main/THIRD_PARTY.md") } }
+                })
+                BasicText(
+                    listOfNotNull("Terminimal", updater?.version).joinToString(" ") + "\nFree and open source. No ads, no account.",
+                    Modifier.fillMaxWidth().padding(top = 28.dp),
+                    style = Chrome.cardCaption.copy(textAlign = TextAlign.Center)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SettingsSection(title: String, rows: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
-        BasicText(title, Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp).semantics { heading() }, style = Chrome.sectionTitle)
-        rows()
+private fun SettingsGroup(title: String, rows: List<@Composable () -> Unit>) {
+    BasicText(
+        title, Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+        style = Chrome.cardCaption.copy(fontWeight = FontWeight.Bold)
+    )
+    Column(Modifier.fillMaxWidth().clip(ChromeShape.card).background(Chrome.card)) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(Chrome.raised))
+            row()
+        }
     }
 }
 
 @Composable
-private fun SettingRow(title: String, detail: String, onClick: (() -> Unit)?) {
-    val body: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SettingLink(title: String, value: String? = null, onClick: () -> Unit) {
+    Control(onClick, Modifier.fillMaxWidth(), label = title, inset = 0.dp, shape = RoundedCornerShape(0.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(title, Modifier.weight(1f), style = Chrome.row)
+            if (value != null) BasicText(value, Modifier.padding(start = 12.dp), style = Chrome.cardCaption, maxLines = 1)
+            ControlIcon(Glyph.Forward, Chrome.muted, Modifier.padding(start = 8.dp).size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(title: String, checked: Boolean, note: String? = null, toggle: () -> Unit) {
+    Control(
+        toggle, Modifier.fillMaxWidth().semantics { toggleableState = ToggleableState(checked) },
+        label = title, role = Role.Switch, inset = 0.dp, shape = RoundedCornerShape(0.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                BasicText(title, style = Chrome.row.copy(fontSize = 17.sp))
-                Spacer(Modifier.height(2.dp))
-                BasicText(detail, style = Chrome.cardCaption)
+                BasicText(title, style = Chrome.row)
+                if (note != null) BasicText(note, style = Chrome.cardCaption)
             }
-            if (onClick != null) ControlIcon(Glyph.Forward, Chrome.muted, Modifier.size(18.dp))
+            Box(
+                Modifier.padding(start = 12.dp).size(44.dp, 26.dp).background(if (checked) Chrome.accent else Chrome.raised, CircleShape).padding(3.dp),
+                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                Box(Modifier.size(20.dp).background(if (checked) Chrome.onAccent else Chrome.muted, CircleShape))
+            }
         }
     }
-    if (onClick == null) Box(Modifier.fillMaxWidth()) { body() }
-    else Control(onClick, Modifier.fillMaxWidth(), label = title, inset = 0.dp, shape = RoundedCornerShape(0.dp)) { body() }
 }
 
 private fun imageName(image: String) =

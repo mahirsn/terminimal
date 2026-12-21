@@ -177,13 +177,13 @@ internal class Updater(private val context: Context) {
 
 internal val LocalUpdater = staticCompositionLocalOf<Updater?> { null }
 
-internal fun updateDetail(updater: Updater): String = when (val state = updater.state) {
-    UpdateState.Idle, UpdateState.Current -> "Version ${updater.version} · up to date"
-    UpdateState.Checking -> "Version ${updater.version} · checking…"
-    is UpdateState.Available -> "${state.release.tag} is available"
-    is UpdateState.Downloading -> "Downloading ${state.release.tag} · ${(state.progress * 100).toInt()}%"
-    is UpdateState.Ready -> "${state.release.tag} downloaded · tap to install"
-    is UpdateState.Failed -> "Version ${updater.version} · ${state.message}"
+internal fun updateValue(updater: Updater): String = when (val state = updater.state) {
+    UpdateState.Idle, UpdateState.Current -> "Up to date"
+    UpdateState.Checking -> "Checking…"
+    is UpdateState.Available -> "${state.release.tag} available"
+    is UpdateState.Downloading -> "${(state.progress * 100).toInt()}%"
+    is UpdateState.Ready -> "Install ${state.release.tag}"
+    is UpdateState.Failed -> "Check failed"
 }
 
 @Composable
