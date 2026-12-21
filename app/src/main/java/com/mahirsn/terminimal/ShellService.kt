@@ -155,7 +155,7 @@ class ShellService : Service() {
         super.onCreate()
         defaults = Defaults.read(prefs)
         worker.execute { store.list().let { main.post { distros = it } } }
-        watchStorageRequests()
+        runCatching { watchStorageRequests() }
         refreshStorage()
         packagesReady = packages.installed
         if (packagesReady) runCatching { packages.repair() }
