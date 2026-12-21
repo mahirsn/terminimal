@@ -9,7 +9,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 
-class OpenProvider : FileProvider(R.xml.open)
+class OpenProvider : FileProvider()
 
 internal object Opener {
     private val scheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")

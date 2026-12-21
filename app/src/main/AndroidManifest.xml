@@ -43,7 +43,11 @@
             android:name=".OpenProvider"
             android:authorities="${applicationId}.open"
             android:exported="false"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/open" />
+        </provider>
         <service
             android:name=".ShellService"
             android:exported="false"
