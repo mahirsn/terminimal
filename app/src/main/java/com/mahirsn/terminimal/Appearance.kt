@@ -76,7 +76,7 @@ internal data class Appearance(
 ) {
     init { require(size in MIN_SIZE..MAX_SIZE) }
     companion object {
-        const val MIN_SIZE = 9
+        const val MIN_SIZE = 5
         const val MAX_SIZE = 24
     }
 }
