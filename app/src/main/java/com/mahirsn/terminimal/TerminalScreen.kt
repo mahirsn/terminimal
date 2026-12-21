@@ -34,6 +34,7 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
     val keys = active.keys ?: service.defaults.keys
     val face = remember(appearance.face, context) { appearance.face.load(context) }
     val colors = controlColors(appearance.tone)
+    val chrome = remember(appearance.tone) { sessionChrome(appearance.tone) }
     val imeVisible = WindowInsets.isImeVisible
     var expanded by remember { mutableStateOf(false) }
     val panel = expanded && keys.visible
@@ -51,15 +52,14 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                 if (pixels > 0) lastIme = with(density) { pixels.toDp() }
             }
     }
-    CompositionLocalProvider(LocalColors provides colors) {
+    CompositionLocalProvider(LocalColors provides colors, LocalChrome provides chrome) {
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.shortcut).windowInsetsPadding(nav)) {
             val panelHeight = lastIme.coerceIn(144.dp, 360.dp).coerceAtMost(maxHeight * .45f)
             val wide = maxWidth >= 600.dp
             Column(Modifier.fillMaxSize().then(if (panel) Modifier else Modifier.imePadding())) {
                 val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                 if (wide) {
-                    val chrome = remember(appearance.tone) { chromeFor(appearance.tone) }
-                    CompositionLocalProvider(LocalChrome provides chrome, LocalColors provides chrome.controls) {
+                    CompositionLocalProvider(LocalColors provides chrome.controls) {
                         Box(Modifier.fillMaxWidth().background(chrome.bar)) {
                             TopBar(
                                 service, resume = { service.select(it) },
@@ -107,8 +107,7 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                     update = { it.bind(active.session, appearance.tone.palette, appearance.cursor, face, appearance.size) }
                 )
                 if (wide && side) {
-                    val own = remember(appearance.tone) { chromeFor(appearance.tone) }
-                    CompositionLocalProvider(LocalChrome provides own, LocalColors provides own.controls) {
+                    CompositionLocalProvider(LocalColors provides chrome.controls) {
                         AppearancePanel(service, active, { side = false },
                             Modifier.width(380.dp).fillMaxHeight().windowInsetsPadding(sides))
                     }

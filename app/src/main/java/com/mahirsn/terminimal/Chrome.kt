@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,34 @@ internal fun resolveChrome(seed: Color, base: Color): ChromePalette {
 }
 
 internal fun chromeFor(tone: Tone) = resolveChrome(Color(tone.palette.cursor), Color(tone.palette.background))
+
+private fun reach(from: Color, to: Color, surfaces: List<Color>, ratio: Float): Color =
+    (0..20).map { lerp(from, to, it / 20f) }.firstOrNull { color -> surfaces.all { contrast(color, it) >= ratio } } ?: to
+
+internal fun sessionChrome(tone: Tone): ChromePalette {
+    val base = Color(tone.palette.background)
+    val ink = Color(tone.palette.foreground)
+    val light = contrast(Color.Black, base) > contrast(Color.White, base)
+    val pole = if (light) Color.Black else Color.White
+    val lift = if (contrast(pole, lerp(base, pole, .2f)) >= 6f) ink else if (light) Color.White else Color.Black
+    val bar = lerp(base, lift, .08f)
+    val panel = lerp(base, lift, .03f)
+    val card = lerp(base, lift, .13f)
+    val raised = lerp(base, lift, .2f)
+    val surfaces = listOf(bar, panel, card, raised)
+    val accent = reach(Color(tone.palette.cursor), pole, surfaces, 3.1f)
+    val selected = listOf(.3f, .22f, .15f, .08f).map { lerp(panel, accent, it) }
+        .firstOrNull { contrast(pole, it) >= 4.6f } ?: panel
+    return ChromePalette(
+        bar = bar, panel = panel, card = card, raised = raised, field = panel, selected = selected,
+        text = reach(ink, pole, surfaces + selected, 4.6f),
+        muted = reach(lerp(ink, base, .4f), pole, surfaces, 4.6f),
+        accent = accent,
+        onAccent = if (contrast(Color.White, accent) >= 3f) Color.White else Color(0xff10131c),
+        danger = reach(if (light) Color(0xffb3261e) else Color(0xfff27a7c), pole, surfaces, 3.1f),
+        light = light
+    )
+}
 
 internal val LocalChrome = staticCompositionLocalOf { chromeFor(Tone.Night) }
 

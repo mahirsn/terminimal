@@ -70,7 +70,8 @@ class MainActivity : ComponentActivity() {
             val appearance = service.defaults.appearance
             val colors = controlColors(appearance.tone)
             val chrome = remember(appearance.tone) { chromeFor(appearance.tone) }
-            SystemBars(colors.light)
+            val session = tab?.takeIf { terminal }?.let { it.appearance ?: appearance }
+            SystemBars(session?.let { sessionChrome(it.tone).light } ?: chrome.light)
             CompositionLocalProvider(LocalColors provides colors, LocalChrome provides chrome, LocalUpdater provides updater) {
                 Crossfade(terminal && tab != null, label = "Destination", animationSpec = tween(Metrics.transitionMs)) { inTerminal ->
                     if (inTerminal && tab != null) {

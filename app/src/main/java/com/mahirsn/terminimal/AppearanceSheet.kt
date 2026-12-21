@@ -54,7 +54,7 @@ private fun ShellService.apply(tab: ShellService.Tab?, next: Appearance) {
 @Composable
 internal fun AppearanceSheet(service: ShellService, dismiss: () -> Unit, tab: ShellService.Tab? = null) {
     val current = appearanceOf(service, tab)
-    val chrome = remember(current.tone) { chromeFor(current.tone) }
+    val chrome = remember(current.tone, tab == null) { if (tab == null) chromeFor(current.tone) else sessionChrome(current.tone) }
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         CompositionLocalProvider(LocalChrome provides chrome, LocalColors provides chrome.controls) {
             BoxWithConstraints(
@@ -149,7 +149,7 @@ private fun MakeDefault(service: ShellService, tab: ShellService.Tab, modifier: 
         service.save(service.defaults.copy(appearance = own))
         service.tabs.filter { it.appearance == own }.forEach { it.appearance = null }
     }, modifier, label = "Make default", fill = Chrome.raised, shape = ChromeShape.chip, inset = 8.dp) {
-        BasicText("Make default", Modifier.padding(horizontal = 12.dp), style = Chrome.nav)
+        BasicText("Make default", Modifier.padding(horizontal = 12.dp), style = Chrome.nav.copy(color = Chrome.text))
     }
 }
 
