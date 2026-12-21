@@ -58,8 +58,8 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
             Column(Modifier.fillMaxSize().then(if (panel) Modifier else Modifier.imePadding())) {
                 val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                 if (wide) {
-                    val chrome = Chrome
-                    CompositionLocalProvider(LocalColors provides chrome.controls) {
+                    val chrome = remember(appearance.tone) { chromeFor(appearance.tone) }
+                    CompositionLocalProvider(LocalChrome provides chrome, LocalColors provides chrome.controls) {
                         Box(Modifier.fillMaxWidth().background(chrome.bar)) {
                             TopBar(
                                 service, resume = { service.select(it) },

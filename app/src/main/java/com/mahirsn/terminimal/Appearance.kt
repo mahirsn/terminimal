@@ -10,39 +10,21 @@ import java.io.File
 
 internal enum class Face(val title: String, private val font: Int = 0) {
     System("System mono"),
-    JetBrains("JetBrains Mono", R.font.jetbrains_mono),
-    Plex("IBM Plex Mono", R.font.ibm_plex_mono),
-    Anonymous("Anonymous Pro", R.font.anonymous_pro),
-    Azeret("Azeret Mono", R.font.azeret_mono),
-    Cascadia("Cascadia Code", R.font.cascadia_code),
-    CascadiaMono("Cascadia Mono", R.font.cascadia_mono),
-    CourierPrime("Courier Prime", R.font.courier_prime),
-    Cousine("Cousine", R.font.cousine),
-    DejaVu("DejaVu Sans Mono", R.font.dejavu_sans_mono),
-    DM("DM Mono", R.font.dm_mono),
-    FiraCode("Fira Code", R.font.fira_code),
-    Fira("Fira Mono", R.font.fira_mono),
-    Fragment("Fragment Mono", R.font.fragment_mono),
-    Geist("Geist Mono", R.font.geist_mono),
-    Hack("Hack", R.font.hack),
-    Inconsolata("Inconsolata", R.font.inconsolata),
-    Martian("Martian Mono", R.font.martian_mono),
-    Argon("Monaspace Argon", R.font.monaspace_argon),
-    Krypton("Monaspace Krypton", R.font.monaspace_krypton),
-    Neon("Monaspace Neon", R.font.monaspace_neon),
-    Radon("Monaspace Radon", R.font.monaspace_radon),
-    Xenon("Monaspace Xenon", R.font.monaspace_xenon),
-    Noto("Noto Sans Mono", R.font.noto_sans_mono),
-    Oxygen("Oxygen Mono", R.font.oxygen_mono),
-    PT("PT Mono", R.font.pt_mono),
-    RedHat("Red Hat Mono", R.font.red_hat_mono),
-    Roboto("Roboto Mono", R.font.roboto_mono),
-    ShareTech("Share Tech Mono", R.font.share_tech_mono),
-    Sometype("Sometype Mono", R.font.sometype_mono),
     SourceCode("Source Code Pro", R.font.source_code_pro),
-    Space("Space Mono", R.font.space_mono),
+    DejaVu("DejaVu Sans Mono", R.font.dejavu_sans_mono),
     Ubuntu("Ubuntu Mono", R.font.ubuntu_mono),
-    Victor("Victor Mono", R.font.victor_mono);
+    PT("PT Mono", R.font.pt_mono),
+    Cascadia("Cascadia Code", R.font.cascadia_code),
+    FiraCode("Fira Code", R.font.fira_code),
+    JetBrains("JetBrains Mono", R.font.jetbrains_mono),
+    Meslo("Meslo", R.font.meslo),
+    Hack("Hack", R.font.hack),
+    Plex("IBM Plex Mono", R.font.ibm_plex_mono),
+    Roboto("Roboto Mono", R.font.roboto_mono),
+    Inconsolata("Inconsolata", R.font.inconsolata),
+    Victor("Victor Mono", R.font.victor_mono),
+    Neon("Monaspace Neon", R.font.monaspace_neon),
+    Geist("Geist Mono", R.font.geist_mono);
 
     fun load(context: Context): Typeface = runCatching {
         val main = if (font == 0) family(Font.Builder(File(SYSTEM_MONO)))
@@ -120,16 +102,21 @@ internal class Tone(val name: String, val title: String, val palette: TerminalPa
 
         val builtIn = listOf(Night, Mint, Iris, Amber, Tide, Rose, Graphite, Paper, Linen, Frost, Mocha, Macchiato, Frappe, Latte, Dracula, Nord, Gruvbox, RosePine, Kanagawa, Everforest, GitHub)
 
+        private val legacy get() = listOf(Mocha, Macchiato, Frappe, Latte, Dracula, Nord, Gruvbox, RosePine, Kanagawa, Everforest, GitHub)
+
         val imported: List<Tone> by lazy {
-            val titles = builtIn.map { it.title.lowercase() }.toSet()
             Tone::class.java.classLoader?.getResourceAsStream("themes.txt")?.bufferedReader()?.useLines { lines ->
-                lines.mapNotNull(::parse).filter { it.title.lowercase() !in titles }.toList()
+                lines.mapNotNull(::parse).toList()
             }.orEmpty()
         }
 
-        val entries: List<Tone> by lazy { builtIn + imported }
+        val entries: List<Tone> by lazy { listOf(Night) + imported + (builtIn - legacy.toSet() - Night) }
 
-        fun find(name: String?): Tone? = name?.let { id -> builtIn.find { it.name == id } ?: imported.find { it.name == id } }
+        fun find(name: String?): Tone? {
+            val id = name ?: return null
+            val own = builtIn.find { it.name == id } ?: return imported.find { it.name == id }
+            return if (own in legacy) imported.find { it.title == own.title } ?: own else own
+        }
 
         internal fun parse(line: String): Tone? {
             val parts = line.split('|')

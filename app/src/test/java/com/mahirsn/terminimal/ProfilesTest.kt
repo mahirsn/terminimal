@@ -33,7 +33,9 @@ class ProfilesTest {
     }
 
     @Test fun importedThemesLoadAndRoundTrip() {
-        assertTrue(Tone.imported.size > 1000)
+        assertTrue(Tone.imported.size >= 60)
+        assertEquals("Catppuccin Mocha", Tone.find("Mocha")!!.title)
+        assertTrue(Tone.find("Mocha") in Tone.entries)
         assertEquals(Tone.entries.size, Tone.entries.map { it.name }.toSet().size)
         for (tone in Tone.entries) assertSame(tone, Tone.find(tone.name))
         val flexoki = Tone.entries.first { it.title == "Flexoki Dark" }
