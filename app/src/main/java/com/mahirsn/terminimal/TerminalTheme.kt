@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 
 internal object Metrics {
+    const val repeatDelayMs = 400L
+    const val repeatEveryMs = 45L
     val target = 48.dp
     val icon = 20.dp
     val inlineIcon = 18.dp

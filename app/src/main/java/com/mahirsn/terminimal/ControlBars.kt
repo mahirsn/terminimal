@@ -1,6 +1,14 @@
 package com.mahirsn.terminimal
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,9 +58,12 @@ internal fun Control(
     onLongClick: (() -> Unit)? = null,
     longLabel: String = "Session actions",
     minSize: Dp = Metrics.target,
+    onRepeat: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalColors.current
+    val repeat by rememberUpdatedState(onRepeat)
+    var repeated by remember { mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
@@ -67,10 +78,28 @@ internal fun Control(
     Box(
         modifier.sizeIn(minWidth = minSize, minHeight = minSize)
             .semantics { if (label != null) contentDescription = label }
+            .then(if (onRepeat == null) Modifier else Modifier.pointerInput(Unit) {
+                coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        repeated = false
+                        val ticker = launch {
+                            delay(Metrics.repeatDelayMs)
+                            while (isActive) {
+                                repeated = true
+                                repeat?.invoke()
+                                delay(Metrics.repeatEveryMs)
+                            }
+                        }
+                        waitForUpOrCancellation()
+                        ticker.cancel()
+                    }
+                }
+            })
             .combinedClickable(
                 interactionSource = source, indication = null, role = role,
                 onLongClickLabel = if (onLongClick != null) longLabel else null,
-                onLongClick = onLongClick, onClick = onClick
+                onLongClick = onLongClick, onClick = { if (repeated) repeated = false else onClick() }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -365,7 +394,8 @@ private fun ShortcutKey(
         },
         label = if (item.glyph != null) item.label else null,
         fill = fill, shape = Metrics.keyShape, inset = if (panel) 5.dp else Metrics.keyInset,
-        modifierKey = state != null, inverted = state == KeyState.Locked
+        modifierKey = state != null, inverted = state == KeyState.Locked,
+        onRepeat = if (item.repeats) ({ press(item) }) else null
     ) {
         if (item.glyph != null) {
             ControlIcon(item.glyph, ink, Modifier.size(Metrics.icon))

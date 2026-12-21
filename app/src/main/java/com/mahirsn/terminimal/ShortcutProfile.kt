@@ -17,6 +17,10 @@ internal data class Shortcut(
     val id: String, val label: String, val send: Send, val category: Category, val glyph: Glyph? = null
 ) {
     val modifier get() = this == Ctrl || this == Alt
+    val repeats get() = (send as? Send.Code)?.code in setOf(
+        KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN,
+        KEYCODE_DEL, KEYCODE_FORWARD_DEL, KEYCODE_PAGE_UP, KEYCODE_PAGE_DOWN, KEYCODE_SPACE
+    )
 
     companion object {
         private fun code(id: String, label: String, code: Int, category: Category, glyph: Glyph? = null) =
