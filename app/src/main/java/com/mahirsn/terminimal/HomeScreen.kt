@@ -135,7 +135,7 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
             }
         }
     }
-    if (appearance) AppearanceSheet(service) { appearance = false }
+    if (appearance) AppearanceSheet(service, { appearance = false })
     if (shortcuts) KeyEditor(null, service) { shortcuts = false }
 }
 
