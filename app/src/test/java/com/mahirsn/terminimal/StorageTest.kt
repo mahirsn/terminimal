@@ -28,6 +28,23 @@ class StorageTest {
     }
 
     @Test
+    fun setupStorageAsksTheAppThroughARequestFile() {
+        val script = "#!/bin/bash\n" +
+            "case x in *) ;; esac\n\n" +
+            "am broadcast --user \"\$TERMUX__USER_ID\" \\\n" +
+            "\t-a \"tm.mahirsn.app.reload_style\" \\\n" +
+            "\t--es \"tm.mahirsn.app.reload_style\" \"storage\" \\\n" +
+            "\t \"tm.mahirsn\" > /dev/null\n"
+        val out = Packages.requestStorage(script, "/data/data/tm.mahirsn/files/.terminimal")
+        assertEquals(
+            "#!/bin/bash\ncase x in *) ;; esac\n\n" +
+                "mkdir -p \"/data/data/tm.mahirsn/files/.terminimal\" && : > \"/data/data/tm.mahirsn/files/.terminimal/storage-request\"\n",
+            out
+        )
+        assertEquals(out, Packages.requestStorage(out, "/data/data/tm.mahirsn/files/.terminimal"))
+    }
+
+    @Test
     fun linksPointIntoSharedStorage() {
         val home = temp.newFolder("home")
         val shared = temp.newFolder("shared")

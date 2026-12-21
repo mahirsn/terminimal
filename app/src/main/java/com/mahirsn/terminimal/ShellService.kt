@@ -5,11 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import androidx.core.content.ContextCompat
+import android.os.FileObserver
+import java.io.File
 import android.os.Binder
 import android.os.PowerManager
 import androidx.compose.runtime.getValue
@@ -109,18 +107,28 @@ class ShellService : Service() {
         private set
     private var linkWhenGranted = false
 
-    private val storageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getStringExtra(reloadStyle) != "storage") return
-            linkWhenGranted = true
-            if (Storage.granted(this@ShellService)) refreshStorage()
-            else {
-                storageAsked = true
-                startActivity(Intent(this@ShellService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    private var storageWatch: FileObserver? = null
+
+    private fun watchStorageRequests() {
+        val dir = packages.requests.apply { mkdirs() }
+        storageWatch = object : FileObserver(dir, CLOSE_WRITE or CREATE or MOVED_TO) {
+            override fun onEvent(event: Int, path: String?) {
+                if (path != Packages.STORAGE_REQUEST) return
+                File(dir, path).delete()
+                main.post { onStorageRequest() }
             }
+        }.also { it.startWatching() }
+        File(dir, Packages.STORAGE_REQUEST).takeIf { it.exists() }?.let { it.delete(); onStorageRequest() }
+    }
+
+    private fun onStorageRequest() {
+        linkWhenGranted = true
+        if (Storage.granted(this)) refreshStorage()
+        else {
+            storageAsked = true
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
     }
-    private val reloadStyle get() = "$packageName.app.reload_style"
 
     fun requestStorageLinks() {
         linkWhenGranted = true
@@ -147,7 +155,7 @@ class ShellService : Service() {
         super.onCreate()
         defaults = Defaults.read(prefs)
         worker.execute { store.list().let { main.post { distros = it } } }
-        ContextCompat.registerReceiver(this, storageReceiver, IntentFilter(reloadStyle), ContextCompat.RECEIVER_NOT_EXPORTED)
+        watchStorageRequests()
         refreshStorage()
         packagesReady = packages.installed
         if (packagesReady) runCatching { packages.repair() }
@@ -355,7 +363,7 @@ class ShellService : Service() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(storageReceiver)
+        storageWatch?.stopWatching()
         cancelInstall.set(true)
         worker.shutdownNow()
         setupWorker.shutdownNow()

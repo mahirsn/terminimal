@@ -22,6 +22,7 @@ class Packages(private val context: Context) {
 
     val supported get() = app.length == UPSTREAM.length && bootstrap != null && File(linker).exists()
     val installed get() = File(prefix, READY).isFile
+    val requests = File(root, ".terminimal")
 
     fun launch(): Launch {
         check(home.isDirectory || home.mkdirs()) { "Unable to create the home directory" }
@@ -171,6 +172,13 @@ class Packages(private val context: Context) {
             |    dest=${'$'}(readlink "${'$'}link")
             |    case "${'$'}dest" in *"${'$'}from"*) ln -sfn "${'$'}(printf %s "${'$'}dest" | sed "s/com\.termux/${'$'}to/g")" "${'$'}link" ;; esac
             |  done
+            |  setup="${'$'}work/p/data/data/${'$'}to/files/usr/bin/termux-setup-storage"
+            |  if [ -f "${'$'}setup" ]; then
+            |    awk -v req='mkdir -p "${requests.path}" && : > "${requests.path}/$STORAGE_REQUEST"' '
+            |      skip { if (${'$'}0 !~ /\\${'$'}/) skip = 0; next }
+            |      /^[[:space:]]*am broadcast/ { print req; if (${'$'}0 ~ /\\${'$'}/) skip = 1; next }
+            |      { print }' "${'$'}setup" > "${'$'}setup.new" && cat "${'$'}setup.new" > "${'$'}setup" && rm "${'$'}setup.new"
+            |  fi
             |  chmod 0755 "${'$'}work/p/DEBIAN"
             |  # sed -i leaves rewritten files owner-only; dpkg-deb wants maintainer scripts readable by all.
             |  for script in preinst postinst prerm postrm config; do
@@ -205,10 +213,17 @@ class Packages(private val context: Context) {
 
     fun repair() {
         val am = File(prefix, "bin/am")
-        if (!am.isFile) return
-        val text = am.readText()
-        val broken = "$app${CLASSES.removePrefix(UPSTREAM)}"
-        if (broken in text) am.writeText(text.replace(broken, CLASSES))
+        if (am.isFile) {
+            val text = am.readText()
+            val broken = "$app${CLASSES.removePrefix(UPSTREAM)}"
+            if (broken in text) am.writeText(text.replace(broken, CLASSES))
+        }
+        val setup = File(prefix, "bin/termux-setup-storage")
+        if (setup.isFile) {
+            val text = setup.readText()
+            val fixed = requestStorage(text, requests.path)
+            if (fixed != text) setup.writeText(fixed)
+        }
     }
 
     private fun executable(name: String) = name.startsWith("bin/") || name.startsWith("libexec") ||
@@ -229,6 +244,17 @@ class Packages(private val context: Context) {
         const val UPSTREAM = "com.termux"
         const val READY = ".terminimal-ready"
         const val CLASSES = "com.termux.termuxam"
+        const val STORAGE_REQUEST = "storage-request"
+
+        fun requestStorage(script: String, dir: String): String {
+            val lines = script.lines()
+            val start = lines.indexOfFirst { it.trimStart().startsWith("am broadcast") }
+            if (start < 0) return script
+            var end = start
+            while (end < lines.lastIndex && lines[end].trimEnd().endsWith("\\")) end++
+            val request = "mkdir -p \"$dir\" && : > \"$dir/$STORAGE_REQUEST\""
+            return (lines.subList(0, start) + request + lines.subList(end + 1, lines.size)).joinToString("\n")
+        }
 
         fun relocate(bytes: ByteArray, app: String): ByteArray {
             val from = UPSTREAM.toByteArray()
