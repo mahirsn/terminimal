@@ -39,8 +39,9 @@ class OpenerTest {
     fun guestShellsReportTheirWorkingDirectory() {
         val rootfs = temp.newFolder("guest")
         File(rootfs, "tmp").mkdirs()
-        File(rootfs, "tmp/${Opener.CWD_PREFIX}${ProcessHandle.current().pid()}").writeText("/srv/data\n")
-        assertEquals(listOf("/srv/data"), Opener.guestCwds(ProcessHandle.current().pid().toInt(), rootfs))
+        val pid = File("/proc/self").canonicalFile.name.toInt()
+        File(rootfs, "tmp/${Opener.CWD_PREFIX}$pid").writeText("/srv/data\n")
+        assertEquals(listOf("/srv/data"), Opener.guestCwds(pid, rootfs))
         assertEquals("PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/.terminimal-cwd-\$\$ 2>/dev/null", Opener.REPORT_CWD)
     }
 
