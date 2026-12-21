@@ -5,6 +5,7 @@ import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -51,8 +52,22 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
     CompositionLocalProvider(LocalColors provides colors) {
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.shortcut).windowInsetsPadding(nav)) {
             val panelHeight = lastIme.coerceIn(144.dp, 360.dp).coerceAtMost(maxHeight * .45f)
+            val wide = maxWidth >= 600.dp
             Column(Modifier.fillMaxSize().then(if (panel) Modifier else Modifier.imePadding())) {
                 val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                if (wide) {
+                    val chrome = Chrome
+                    CompositionLocalProvider(LocalColors provides chrome.controls) {
+                        Box(Modifier.fillMaxWidth().background(chrome.bar)) {
+                            TopBar(
+                                service, resume = { service.select(it) },
+                                start = { distro -> if (distro == null) service.open() else service.open(distro) },
+                                browseLinux = onBack, home = onBack,
+                                style = { editPanel = false; menu = it }
+                            )
+                        }
+                    }
+                }
                 AndroidView(
                     factory = { context ->
                         renderer.onModifiersChanged = { control, alternate ->
@@ -73,12 +88,28 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                         renderer
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f).background(Color(appearance.tone.palette.background))
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(
+                            if (wide) WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     onRelease = { it.release() },
                     update = { it.bind(active.session, appearance.tone.palette, appearance.cursor, face, appearance.size) }
                 )
-                ControlDeck(sides) {
+                val toggleKeyboard = { if (imeVisible) renderer.hideKeyboard() else renderer.showKeyboard() }
+                if (wide) {
+                    val surface = Color(appearance.tone.palette.background)
+                    Row(Modifier.fillMaxWidth().background(surface).windowInsetsPadding(sides), verticalAlignment = Alignment.CenterVertically) {
+                        SessionAction(
+                            if (imeVisible) Glyph.KeyboardHide else Glyph.Keyboard,
+                            if (imeVisible) "Hide keyboard" else "Show keyboard", toggleKeyboard
+                        )
+                        if (keys.visible) Box(Modifier.weight(1f)) {
+                            ShortcutBar(keys.groups, panel, ctrl, alt, WindowInsets(0), toggle = {
+                                if (imeVisible) renderer.hideKeyboard()
+                                expanded = !panel
+                            }, press = { renderer.press(it) }, surface = surface)
+                        }
+                    }
+                } else ControlDeck(sides) {
                     SessionBar(
                         service, active, imeVisible,
                         toggleKeyboard = {

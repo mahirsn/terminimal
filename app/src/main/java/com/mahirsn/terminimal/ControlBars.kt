@@ -129,7 +129,7 @@ private fun Modifier.scrollStrip(scroll: ScrollState, surface: Color) = drawWith
 }.horizontalScroll(scroll)
 
 @Composable
-private fun SessionAction(glyph: Glyph, label: String, onClick: () -> Unit) {
+internal fun SessionAction(glyph: Glyph, label: String, onClick: () -> Unit) {
     val colors = LocalColors.current
     Control(
         onClick, label = label, fill = colors.button,

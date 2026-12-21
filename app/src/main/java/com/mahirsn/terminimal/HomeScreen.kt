@@ -140,8 +140,9 @@ internal fun HomeScreen(service: ShellService, enterTerminal: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(
-    service: ShellService, resume: (ShellService.Tab) -> Unit, start: (Distro?) -> Unit, browseLinux: () -> Unit
+internal fun TopBar(
+    service: ShellService, resume: (ShellService.Tab) -> Unit, start: (Distro?) -> Unit, browseLinux: () -> Unit,
+    home: (() -> Unit)? = null, style: ((ShellService.Tab) -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf<ShellService.Tab?>(null) }
@@ -152,20 +153,25 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            Modifier.height(30.dp).background(Chrome.raised, ChromeShape.chip).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BrandMark(22.dp)
-            Spacer(Modifier.width(8.dp))
-            BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp))
+        val brand: @Composable () -> Unit = {
+            Row(
+                Modifier.height(30.dp).background(if (home == null) Chrome.raised else Chrome.card, ChromeShape.chip).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BrandMark(22.dp)
+                Spacer(Modifier.width(8.dp))
+                BasicText("Terminimal", style = Chrome.row.copy(fontSize = 15.sp, color = if (home == null) Chrome.text else Chrome.muted))
+            }
         }
+        if (home == null) brand()
+        else Control(home, label = "Home", inset = 0.dp, minSize = 30.dp, shape = ChromeShape.chip) { brand() }
         Row(
             Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             service.tabs.forEach { tab ->
-                key(tab.id) { SessionChip(tab, tab === service.active, { resume(tab) }) { closing = tab } }
+                val current = tab === service.active && home != null
+                key(tab.id) { SessionChip(tab, current, { resume(tab) }, style?.let { { it(tab) } }) { closing = tab } }
             }
         }
         Box {
@@ -187,13 +193,14 @@ private fun TopBar(
 }
 
 @Composable
-private fun SessionChip(tab: ShellService.Tab, current: Boolean, open: () -> Unit, close: () -> Unit) {
+private fun SessionChip(tab: ShellService.Tab, current: Boolean, open: () -> Unit, style: (() -> Unit)?, close: () -> Unit) {
     Row(
         Modifier.height(30.dp).clip(ChromeShape.chip).background(if (current) Chrome.raised else Chrome.card),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val tint = if (tab.failed) Chrome.danger else if (current) Chrome.text else Chrome.muted
-        Control(open, Modifier.height(30.dp), label = "Open ${tab.label}", inset = 0.dp, minSize = 30.dp) {
+        Control(open, Modifier.height(30.dp).semantics { selected = current }, role = Role.Tab, label = "Open ${tab.label}",
+            inset = 0.dp, minSize = 30.dp, onLongClick = style) {
             Row(Modifier.padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 ControlIcon(tab.distro?.let { distroGlyph(it.image) } ?: Glyph.Android, tint, Modifier.size(14.dp))
                 Spacer(Modifier.width(8.dp))
@@ -484,7 +491,7 @@ private fun HostsPage(
                     }
                 }
                 val open = service.tabs.filter { q.isEmpty() || it.label.contains(q, true) }
-                if (open.isNotEmpty()) {
+                if (open.isNotEmpty() && !wide) {
                     GroupTitle("Open sessions")
                     Grid(open) { tab, modifier ->
                         key(tab.id) {
