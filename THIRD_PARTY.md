@@ -26,4 +26,4 @@ Distribution images are downloaded by the user from their registries at install 
 
 On first launch the app downloads a pinned [Termux bootstrap](https://github.com/termux/termux-packages/releases) and verifies its SHA-256. Packages come from the official Termux repositories. Each package keeps its own license.
 
-`terminal/src/main/cpp/termux.c` is copied unmodified from [termux-app v0.118.3](https://github.com/termux/termux-app/tree/v0.118.3/terminal-emulator/src/main/jni) (Apache-2.0, like the rest of `terminal-emulator`). Terminimal rebuilds it with 16 KB page alignment.
+`terminal/src/main/cpp/termux.c` is copied unmodified from [termux-app e61a5bec9c](https://github.com/termux/termux-app/tree/e61a5bec9cb0a4b69476c35d08381a3ab94c6c4d/terminal-emulator/src/main/jni) (Apache-2.0, like the rest of `terminal-emulator`). Terminimal rebuilds it with 16 KB page alignment.

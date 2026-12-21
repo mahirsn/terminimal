@@ -50,6 +50,7 @@ class ShellSession(val launch: Launch, onExit: (ShellSession) -> Unit) {
         override fun onTerminalCursorStateChange(state: Boolean) = Unit
         override fun onBell(session: TerminalSession) = Unit
         override fun getTerminalCursorStyle() = cursor.style
+        override fun setTerminalShellPid(session: TerminalSession, pid: Int) = Unit
     }
 
     internal val process = TerminalSession(
@@ -57,6 +58,7 @@ class ShellSession(val launch: Launch, onExit: (ShellSession) -> Unit) {
     )
 
     val exitStatus: Int get() = process.exitStatus
+    val pid: Int get() = process.pid
 
     internal fun configure(next: TerminalPalette, shape: Cursor) {
         if (palette != next) {
@@ -86,4 +88,6 @@ internal abstract class TerminalCallbacks {
     fun logVerbose(tag: String?, message: String?) = Unit
     fun logStackTraceWithMessage(tag: String?, message: String?, error: Exception?) = Unit
     fun logStackTrace(tag: String?, error: Exception?) = Unit
+    fun hasLogLevelDebug() = false
+    fun hasLogLevelVerbose() = false
 }
