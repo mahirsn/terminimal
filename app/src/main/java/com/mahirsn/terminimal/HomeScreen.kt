@@ -769,7 +769,7 @@ private fun SettingsPage(service: ShellService, wide: Boolean, appearance: () ->
                     add { SettingLink("Licenses") { links.openUri("$repo/blob/main/THIRD_PARTY.md") } }
                 })
                 BasicText(
-                    listOfNotNull("Terminimal", updater?.version).joinToString(" ") + "\nFree and open source. No ads, no account.",
+                    listOfNotNull("Terminimal", updater?.version).joinToString(" "),
                     Modifier.fillMaxWidth().padding(top = 28.dp),
                     style = Chrome.cardCaption.copy(textAlign = TextAlign.Center)
                 )
