@@ -83,9 +83,9 @@ internal fun TerminalScreen(service: ShellService, active: ShellService.Tab, onB
                             ctrl = control
                             alt = alternate
                         }
-                        renderer.onOpen = { target ->
+                        renderer.onOpen = { targets ->
                             service.active?.let { tab ->
-                                Opener.open(context, target, tab.session.pid, service.packages.home,
+                                Opener.open(context, targets, tab.session.pid, service.packages.home,
                                     tab.distro?.let(service.store::rootfs))
                             }
                         }

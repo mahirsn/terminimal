@@ -24,6 +24,22 @@ class OpenerTest {
     }
 
     @Test
+    fun otherMentionsAndDownloadsAreTriedForBareNames() {
+        val home = temp.newFolder("home")
+        val out = temp.newFolder("out")
+        val downloads = temp.newFolder("downloads")
+        File(downloads, "app.apk").writeText("downloaded")
+        fun find(vararg paths: String) = Opener.find(paths.toList(), listOf(home.path), home, null, downloads)
+        assertEquals(File(downloads, "app.apk"), find("app.apk"))
+        assertNull(find("missing.apk"))
+        assertNull(find("build/app.apk"))
+        File(out, "app.apk").writeText("built")
+        assertEquals(File(out, "app.apk"), find("app.apk", "${out.path}/app.apk"))
+        assertEquals(File(out, "app.apk"), find(out.path, "${out.path}/app.apk"))
+        assertEquals(out, find(out.path))
+    }
+
+    @Test
     fun guestPathsMapIntoTheRootFilesystem() {
         val rootfs = temp.newFolder("rootfs")
         File(rootfs, "root").mkdirs()

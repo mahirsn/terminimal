@@ -29,4 +29,22 @@ class LinksTest {
         assertNull(Links.at("one", 9))
         assertNull(Links.at("", 0))
     }
+
+    @Test
+    fun joinsPathsThatAProgramWrappedItself() {
+        val rows = listOf("  saved to", "  /tmp/build/outputs/rel", "  ease/app-arm64.apk (6 MB)", "  done")
+        val path = "/tmp/build/outputs/release/app-arm64.apk"
+        assertEquals(path, Links.wrapped(rows, 1, 8, 24))
+        assertEquals(path, Links.wrapped(rows, 2, 10, 24))
+        assertNull(Links.wrapped(rows, 0, 3, 24))
+        assertNull(Links.wrapped(rows, 1, 8, 80))
+    }
+
+    @Test
+    fun findsTheFullPathOfABareName() {
+        val text = "wrote `/tmp/a/app.apk`.\nsee https://example.com/app.apk\ncp /tmp/a/app.apk '/sdcard/Download/app.apk'\napp.apk"
+        assertEquals(listOf("/sdcard/Download/app.apk", "/tmp/a/app.apk"), Links.mentions(text, "app.apk"))
+        assertEquals(emptyList<String>(), Links.mentions(text, "other.apk"))
+        assertEquals(emptyList<String>(), Links.mentions(text, "folder/"))
+    }
 }

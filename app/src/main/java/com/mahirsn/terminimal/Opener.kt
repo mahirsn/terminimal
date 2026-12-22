@@ -7,23 +7,22 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.mahirsn.terminimal.terminal.Links
 import java.io.File
 
 class OpenProvider : FileProvider()
 
 internal object Opener {
-    private val scheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
-
-    fun open(context: Context, target: String, pid: Int, home: File, rootfs: File?) {
+    fun open(context: Context, targets: List<String>, pid: Int, home: File, rootfs: File?) {
+        val target = targets.firstOrNull() ?: return
         val message = try {
-            if (scheme.containsMatchIn(target) && !target.startsWith("file://", ignoreCase = true)) {
+            if (Links.isUrl(target)) {
                 launch(context, Intent(Intent.ACTION_VIEW, Uri.parse(target)))
             } else {
-                val path = if (target.startsWith("file://", true)) Uri.parse(target).path.orEmpty() else target
                 val dirs = if (rootfs == null) cwds(pid).map { it.path } else guestCwds(pid, rootfs) + GUEST_HOME
-                val file = resolve(path, dirs, home, rootfs)
+                val file = find(targets.map { if (it.startsWith("file://", true)) Uri.parse(it).path.orEmpty() else it }, dirs, home, rootfs)
                 when {
-                    file == null -> "No file named $path"
+                    file == null -> "No file named $target"
                     file.isDirectory -> "${file.name} is a folder"
                     else -> openFile(context, file)
                 }
@@ -34,6 +33,13 @@ internal object Opener {
             "Could not open $target: ${e.message}"
         }
         if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun find(paths: List<String>, cwds: List<String>, home: File, rootfs: File?, downloads: File = File(DOWNLOADS)): File? {
+        val found = paths.mapNotNull { resolve(it, cwds, home, rootfs) }
+        return found.firstOrNull { it.isFile }
+            ?: paths.filter { '/' !in it }.map { File(downloads, it) }.firstOrNull { it.isFile }
+            ?: found.firstOrNull()
     }
 
     private fun openFile(context: Context, file: File): String? {
@@ -54,6 +60,7 @@ internal object Opener {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
     }
 
+    private const val DOWNLOADS = "/storage/emulated/0/Download"
     const val GUEST_HOME = "/root"
     const val CWD_PREFIX = ".terminimal-cwd-"
     const val REPORT_CWD = "PROMPT_COMMAND=printf %s \"\$PWD\" > /tmp/$CWD_PREFIX\$\$ 2>/dev/null; history -a 2>/dev/null"

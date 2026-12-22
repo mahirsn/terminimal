@@ -27,14 +27,14 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
     private var alt = ModifierKey(timeout)
     var onModifiersChanged: (KeyState, KeyState) -> Unit = { _, _ -> }
     var onZoom: (Int) -> Unit = {}
-    var onOpen: (String) -> Unit = {}
+    var onOpen: (List<String>) -> Unit = {}
 
     private val client = object : TerminalCallbacks(), TerminalViewClient {
         override fun onSingleTapUp(event: MotionEvent) {
             val held = event.metaState and KeyEvent.META_CTRL_ON != 0
             if (held || control.state != KeyState.Off) {
                 if (!held) consume(control)
-                linkAt(event)?.let { onOpen(it); return }
+                linksAt(event).ifEmpty { null }?.let { onOpen(it); return }
             }
             showKeyboard()
         }
@@ -178,19 +178,25 @@ class TerminalRenderer(context: Context) : FrameLayout(context) {
 
     fun pasteClipboard() = paste()
 
-    private fun linkAt(event: MotionEvent): String? {
-        val emulator = terminal.mEmulator ?: return null
+    private fun linksAt(event: MotionEvent): List<String> {
+        val emulator = terminal.mEmulator ?: return emptyList()
         val screen = emulator.screen
         val (column, row) = terminal.getColumnAndRow(event, true).let { it[0] to it[1] }
         val columns = emulator.mColumns
         val top = -screen.activeTranscriptRows
-        if (row !in top until emulator.mRows || column !in 0 until columns) return null
+        if (row !in top until emulator.mRows || column !in 0 until columns) return emptyList()
         var first = row
         while (first > top && row - first < 8 && screen.getLineWrap(first - 1)) first--
         var last = row
         while (last < emulator.mRows - 1 && last - row < 8 && screen.getLineWrap(last)) last++
         val text = screen.getSelectedText(0, first, columns, last, true, false)
-        return Links.at(text, (row - first) * columns + column)
+        val target = Links.at(text, (row - first) * columns + column) ?: return emptyList()
+        if (Links.isUrl(target)) return listOf(target)
+        val from = maxOf(top, row - 5)
+        val rows = (from..minOf(emulator.mRows - 1, row + 5)).map { screen.getSelectedText(0, it, columns, it) }
+        val joined = Links.wrapped(rows, row - from, column, columns)
+        val transcript = screen.transcriptText
+        return (listOfNotNull(target, joined) + listOfNotNull(joined, target).flatMap { Links.mentions(transcript, it) }).distinct()
     }
 
     private fun consume(key: ModifierKey): Boolean {
